@@ -7,6 +7,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 @RestController
 @RequestMapping("api/v1/order") // 💡 අලුත් පාර: බිල්පත් වලට
 @CrossOrigin
@@ -28,6 +30,18 @@ public class OrderController {
         return new ResponseEntity<>(
                 new StandardResponse(201, "Success", message),
                 HttpStatus.CREATED
+        );
+    }
+
+    @GetMapping("/get-all")
+    public ResponseEntity<StandardResponse> getAllOrders() {
+
+
+        List<OrdersDTO> allOrders = orderService.getAllOrders();
+
+        return new ResponseEntity<>(
+                new StandardResponse(200, "Success", allOrders),
+                HttpStatus.OK
         );
     }
 }

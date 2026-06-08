@@ -12,6 +12,7 @@ import com.megasupply.pos_backend.repo.OrderDetailsRepo;
 import com.megasupply.pos_backend.repo.OrdersRepo;
 import com.megasupply.pos_backend.service.OrderService;
 import jakarta.transaction.Transactional;
+import org.modelmapper.ModelMapper; // Ensure this is imported
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -21,78 +22,101 @@ import java.util.List;
 @Service
 public class OrderServiceImpl implements OrderService {
 
-    // මේ මොළයට ගබඩාකරුවන් 4 දෙනෙක්ගේම උදව් ඕනේ!
     private final OrdersRepo ordersRepo;
     private final OrderDetailsRepo orderDetailsRepo;
-    private final MobilePhoneRepo mobilePhoneRepo; // ෆෝන් තොග අඩු කරන්න
-    private final CustomerRepo customerRepo;       // කස්ටමර්ව හොයන්න
+    private final MobilePhoneRepo mobilePhoneRepo;
+    private final CustomerRepo customerRepo;
+    private final ModelMapper modelMapper;
 
-    public OrderServiceImpl(OrdersRepo ordersRepo, OrderDetailsRepo orderDetailsRepo, MobilePhoneRepo mobilePhoneRepo, CustomerRepo customerRepo) {
+    // Constructor injection for dependencies
+    public OrderServiceImpl(OrdersRepo ordersRepo, OrderDetailsRepo orderDetailsRepo, MobilePhoneRepo mobilePhoneRepo, CustomerRepo customerRepo, ModelMapper modelMapper) {
         this.ordersRepo = ordersRepo;
         this.orderDetailsRepo = orderDetailsRepo;
         this.mobilePhoneRepo = mobilePhoneRepo;
         this.customerRepo = customerRepo;
+        this.modelMapper = modelMapper;
     }
 
     /**
-     * 🎩 මැජික් එක: @Transactional
-     * බිල ගහන අතරමගදී කරන්ට් එක ගියොත් හරි මොකක් හරි Error එකක් ආවොත් හරි,
-     * බාගෙට සේව් වෙච්ච දේවල් ඔක්කොම ආපහු මකලා (Rollback), සිස්ටම් එක ආරක්‍ෂා කරන්නේ මෙයා!
+     * Processes a new customer order.
+     * Utilizes @Transactional to ensure database integrity; if any step fails (e.g., insufficient stock),
+     * the entire transaction is rolled back.
+     *
+     * @param ordersDTO Data Transfer Object containing order details.
+     * @return A success message with the total calculated amount.
      */
     @Override
     @Transactional
     public String placeOrder(OrdersDTO ordersDTO) {
 
-        // 1. කස්ටමර්ව Database එකෙන් හොයාගන්නවා
+        // 1. Validate and retrieve the customer from the database
         Customer customer = customerRepo.findById(ordersDTO.getCustomer().getCustomerId())
-                .orElseThrow(() -> new RuntimeException("අයියෝ! කස්ටමර්ව හොයාගන්න නෑනේ!"));
+                .orElseThrow(() -> new RuntimeException("Customer not found with ID: " + ordersDTO.getCustomer().getCustomerId()));
 
-        // 2. අලුත් හිස් බිල් කොළයක් (Orders Entity) හදනවා
+        // 2. Initialize the main Order entity
         Orders order = new Orders();
-        order.setOrderDate(new Date()); // අද දවස දානවා
-        order.setCustomer(customer);    // කස්ටමර්ගේ නම දානවා
-        // (Total ගාණ තාම දන්නේ නෑ, ඒක පස්සේ එකතු කරමු)
+        order.setOrderDate(new Date());
+        order.setCustomer(customer);
 
-        // 3. බිලේ එකතුව (Total) ගණන් කරන්න බිංදුවෙන් පටන් ගන්නවා
         double totalAmount = 0.0;
 
-        // 4. හිස් බිල් කොළය Database එකේ සේව් කරලා, ඒකට අලුත් අංකයක් (ID) ගන්නවා
+        // 3. Persist the initial order to generate an order ID
         Orders savedOrder = ordersRepo.save(order);
 
-        // 5. දැන් කස්ටමර් දීපු පෙට්ටියේ (DTO) තියෙන පොඩි පෙට්ටි (බඩු ලිස්ට් එක) එකින් එක අරන් බලනවා
+        // 4. Process each item in the order details
         for (OrderDetailsDTO itemDTO : ordersDTO.getOrderDetails()) {
 
-            // a. මේ ඉල්ලන ෆෝන් එක ගබඩාවේ තියෙනවද බලමු
+            // a. Retrieve the specific mobile phone from the inventory
             MobilePhone phone = mobilePhoneRepo.findById(itemDTO.getMobilePhone().getPhoneId())
-                    .orElseThrow(() -> new RuntimeException("මේ ෆෝන් එක අපේ ගබඩාවේ නෑ!"));
+                    .orElseThrow(() -> new RuntimeException("Mobile phone not found with ID: " + itemDTO.getMobilePhone().getPhoneId()));
 
-            // b. ඉල්ලන ගාණට වඩා ගබඩාවේ ෆෝන් තියෙනවද කියලා බලමු (Stock Check)
+            // b. Validate available stock quantity
             if (phone.getStockQuantity() < itemDTO.getOrderQty()) {
-                throw new RuntimeException("බඩු ඉවරයි! " + phone.getModel() + " ෆෝන් අපේ ගබඩාවේ ඇත්තේ " + phone.getStockQuantity() + " යි.");
+                throw new RuntimeException("Insufficient stock for model: " + phone.getModel() + ". Available qty: " + phone.getStockQuantity());
             }
 
-            // c. කස්ටමර් ඉල්ලපු ගාණ ගබඩාවෙන් අඩු කරමු (Deduct Stock)
+            // c. Deduct the ordered quantity from the inventory and update
             phone.setStockQuantity(phone.getStockQuantity() - itemDTO.getOrderQty());
-            mobilePhoneRepo.save(phone); // අඩු කරපු එක සේව් කරනවා
+            mobilePhoneRepo.save(phone);
 
-            // d. බිලේ විස්තරේ (OrderDetails Entity) අච්චුව හදනවා
+            // d. Create and map the OrderDetails entity
             OrderDetails orderDetails = new OrderDetails();
-            orderDetails.setOrders(savedOrder); // මේ විස්තරේ අයිති අර කලින් සේව් කරපු බිලට
-            orderDetails.setMobilePhone(phone); // විකුණන ෆෝන් එක
-            orderDetails.setOrderQty(itemDTO.getOrderQty()); // කීයක් ගත්තද
-            orderDetails.setUnitPrice(phone.getSellingPrice()); // එකක ගාණ
+            orderDetails.setOrders(savedOrder);
+            orderDetails.setMobilePhone(phone);
+            orderDetails.setOrderQty(itemDTO.getOrderQty());
+            orderDetails.setUnitPrice(phone.getSellingPrice());
 
-            // e. බිලේ විස්තරේ සේව් කරනවා
+            // e. Persist the order detail record
             orderDetailsRepo.save(orderDetails);
 
-            // f. මුළු ගාණට මේ ෆෝන් වල ගාණ එකතු කරනවා (Quantity * Unit Price)
+            // f. Calculate the running total amount
             totalAmount = totalAmount + (itemDTO.getOrderQty() * phone.getSellingPrice());
         }
 
-        // 6. ඔක්කොම බඩු ටික ඉවර වුණාම, හොයාගත්ත මුළු ගාණ (Total Amount) අර ප්‍රධාන බිලට දාලා ආයෙත් Update කරනවා.
+        // 5. Update the main order with the final calculated total amount
         savedOrder.setTotalAmount(totalAmount);
         ordersRepo.save(savedOrder);
 
-        return "නියමයි! බිල සාර්ථකව සේව් වුණා. මුළු ගාණ: රු." + totalAmount;
+        return "Order placed successfully. Total Amount: LKR " + totalAmount;
+    }
+
+    /**
+     * Retrieves all placed orders from the database.
+     *
+     * @return A list of OrdersDTO containing full billing data.
+     */
+    @Override
+    public List<OrdersDTO> getAllOrders() {
+
+        // Retrieve all order entities from the database
+        List<Orders> ordersList = ordersRepo.findAll();
+        List<OrdersDTO> ordersDTOList = new ArrayList<>();
+
+        // Map each Order entity to an OrdersDTO
+        for (Orders order : ordersList) {
+            ordersDTOList.add(modelMapper.map(order, OrdersDTO.class));
+        }
+
+        return ordersDTOList;
     }
 }
