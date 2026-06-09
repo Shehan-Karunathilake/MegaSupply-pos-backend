@@ -16,6 +16,8 @@ import java.util.function.Function;
 
 /**
  * Utility class responsible for generating, extracting, and validating JSON Web Tokens (JWT).
+ * This class now supports dual-token architecture: short-lived Access Tokens and long-lived Refresh Tokens.
+ * * @author K.A.S.S. Karunathillake (Reg: 123598878)
  */
 @Component
 public class JwtUtil {
@@ -95,30 +97,46 @@ public class JwtUtil {
     }
 
     /**
-     * Generates a new JWT for the specified user details.
+     * Generates a short-lived Access Token for the specified user details.
+     * This token is used for daily API authentication.
      *
      * @param userDetails The authenticated user's details.
-     * @return A signed JWT string valid for 24 hours.
+     * @return A signed JWT string valid for 15 minutes.
      */
     public String generateToken(UserDetails userDetails) {
         Map<String, Object> claims = new HashMap<>();
-        return createToken(claims, userDetails.getUsername());
+        // 1000ms * 60s * 15m = 15 Minutes validity
+        return createToken(claims, userDetails.getUsername(), 1000 * 60 * 15);
     }
 
     /**
-     * Constructs the JWT with specified claims, subject, issue date, expiration, and signing algorithm.
+     * Generates a long-lived Refresh Token for the specified user details.
+     * This token is strictly used to request new Access Tokens when they expire.
      *
-     * @param claims   Additional claims to include in the token payload.
-     * @param userName The subject (username) of the token.
+     * @param userDetails The authenticated user's details.
+     * @return A signed JWT string valid for 7 days.
+     */
+    public String generateRefreshToken(UserDetails userDetails) {
+        Map<String, Object> claims = new HashMap<>();
+        // 1000ms * 60s * 60m * 24h * 7d = 7 Days validity
+        // Note: 'L' is appended to 1000 to cast the multiplication to a long, preventing integer overflow.
+        return createToken(claims, userDetails.getUsername(), 1000L * 60 * 60 * 24 * 7);
+    }
+
+    /**
+     * Constructs the JWT with specified claims, subject, issue date, dynamic expiration, and signing algorithm.
+     *
+     * @param claims         Additional claims to include in the token payload.
+     * @param userName       The subject (username) of the token.
+     * @param expirationTime The validity duration in milliseconds.
      * @return The fully constructed and signed JWT string.
      */
-    private String createToken(Map<String, Object> claims, String userName) {
+    private String createToken(Map<String, Object> claims, String userName, long expirationTime) {
         return Jwts.builder()
                 .setClaims(claims)
                 .setSubject(userName)
                 .setIssuedAt(new Date(System.currentTimeMillis()))
-                // Token validity set to 24 hours (1000ms * 60s * 60m * 24h)
-                .setExpiration(new Date(System.currentTimeMillis() + 1000 * 60 * 60 * 24))
+                .setExpiration(new Date(System.currentTimeMillis() + expirationTime)) // Dynamic expiration injected here
                 .signWith(getSignKey(), SignatureAlgorithm.HS256)
                 .compact();
     }
