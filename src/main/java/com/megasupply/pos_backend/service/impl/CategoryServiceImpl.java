@@ -11,47 +11,65 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Implementation of the CategoryService.
- * This is the actual "Manager" who does the hard work!
+ * Implementation of the CategoryService interface.
+ * Handles the business logic for all category-related operations.
+ * * @author K.A.S.S. Karunathillake (Reg: 123598878)
  */
 @Service
 public class CategoryServiceImpl implements CategoryService {
 
-    // කළමනාකරුට වැඩ කරන්න ඕනේ කරන සේවකයින් දෙන්නා: ගබඩාකරු සහ පැකින් මැෂිම
     private final CategoryRepo categoryRepo;
     private final ModelMapper modelMapper;
 
+    /**
+     * Constructor injection for required dependencies.
+     * * @param categoryRepo Repository for database operations on Categories.
+     * @param modelMapper Utility for object mapping between Entities and DTOs.
+     */
     public CategoryServiceImpl(CategoryRepo categoryRepo, ModelMapper modelMapper) {
         this.categoryRepo = categoryRepo;
         this.modelMapper = modelMapper;
     }
 
+    /**
+     * Saves a new category to the database.
+     * Maps the incoming DTO to an Entity before persisting.
+     *
+     * @param categoryDTO The data transfer object containing category details.
+     * @return A success message upon successful saving.
+     */
     @Override
     public String saveCategory(CategoryDTO categoryDTO) {
-        // 1. පිටින් ආපු DTO පෙට්ටිය, පැකින් මැෂිමට දාලා Entity අච්චුවක් බවට පත් කරනවා.
+        // Map the incoming DTO to a Category Entity
         Category category = modelMapper.map(categoryDTO, Category.class);
 
-        // 2. ඒ අච්චුව ගබඩාකරුට දීලා Database එකේ සේව් කරනවා.
+        // Persist the entity to the database
         categoryRepo.save(category);
 
         return "Category Saved Successfully!";
     }
 
+    /**
+     * Retrieves all categories from the database.
+     * Maps the retrieved Entities back to DTOs for safe transfer.
+     *
+     * @return A list of CategoryDTOs representing all categories.
+     */
     @Override
     public List<CategoryDTO> getAllCategories() {
-        // 1. ගබඩාකරු ලවා ගබඩාවේ තියෙන ඔක්කොම අච්චු ටික (Entities) ගේනවා.
+        // Fetch all category entities from the database
         List<Category> categories = categoryRepo.findAll();
 
-        // 2. යවන්න ඕනේ කරන DTO පෙට්ටි දාන්න හිස් ලැයිස්තුවක් හදනවා.
+        // Initialize a list to hold the mapped DTOs
         List<CategoryDTO> categoryDTOList = new ArrayList<>();
 
-        // 3. එකින් එක අච්චුව අරන් පැකින් මැෂිමට දාලා පෙට්ටි වලට දානවා (Loop).
+        // Iterate through the entities and map each to a DTO
         for (Category category : categories) {
             CategoryDTO dto = modelMapper.map(category, CategoryDTO.class);
             categoryDTOList.add(dto);
         }
 
-        // 4. අන්තිමට පෙට්ටි ලැයිස්තුව එළියට දෙනවා.
+        // Return the populated list of DTOs
         return categoryDTOList;
     }
 }

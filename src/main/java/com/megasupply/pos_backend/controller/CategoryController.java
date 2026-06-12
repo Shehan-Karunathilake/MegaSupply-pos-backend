@@ -10,52 +10,55 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 /**
- * REST Controller for Category operations.
- * This is the "Front Desk" where Angular sends its requests.
+ * REST Controller for managing inventory categories.
+ * Acts as the primary API endpoint for category-related operations.
+ * * @author K.A.S.S. Karunathillake (Reg: 123598878)
  */
-@RestController // 💡 "මෙයා තමයි පිළිගැනීමේ නිලධාරියා" කියලා Spring Boot එකට කියනවා
-@RequestMapping("api/v1/category") // 💡 මේ දොරටුවේ නම (ලිපිනය)
-@CrossOrigin // 💡 Angular (Port 4200) එකට ඇතුළට එන්න අවසර දෙනවා
+@RestController
+@RequestMapping("/api/v1/categories") // 💡 Changed to plural and added leading slash to perfectly match Angular
+@CrossOrigin // 💡 Allows cross-origin requests specifically for this controller
 public class CategoryController {
 
-    // පිළිගැනීමේ නිලධාරියාට වැඩ කරන්න කළමනාකරුව (Service) අත්‍යවශ්‍යයි
     private final CategoryService categoryService;
 
+    /**
+     * Constructor injection for CategoryService dependency.
+     * * @param categoryService The service layer handling category business logic.
+     */
     public CategoryController(CategoryService categoryService) {
         this.categoryService = categoryService;
     }
 
     /**
-     * Endpoint to save a new category.
-     * PostMapping is used when we want to CREATE something new.
+     * Retrieves all categories from the database.
+     * Mapped directly to GET /api/v1/categories without any additional path variables.
+     * * @return ResponseEntity containing a StandardResponse with the list of CategoryDTOs.
      */
-    @PostMapping("/save")
-    public ResponseEntity<StandardResponse> saveCategory(@RequestBody CategoryDTO categoryDTO) {
+    @GetMapping
+    public ResponseEntity<StandardResponse> getAllCategories() {
 
-        // 1. කළමනාකරුට (Service) දත්ත ටික දීලා වැඩේ කරගන්නවා
-        String message = categoryService.saveCategory(categoryDTO);
+        List<CategoryDTO> categoryDTOList = categoryService.getAllCategories();
 
-        // 2. ලස්සන බන්දේසියක තියලා උත්තරය Angular එකට යවනවා
         return new ResponseEntity<>(
-                new StandardResponse(201, "Success", message),
-                HttpStatus.CREATED
+                new StandardResponse(200, "Categories fetched successfully", categoryDTOList),
+                HttpStatus.OK
         );
     }
 
     /**
-     * Endpoint to get all categories.
-     * GetMapping is used when we want to READ data.
+     * Saves a new category to the database.
+     * Mapped to POST /api/v1/categories/save
+     * * @param categoryDTO The category data transfer object containing new category details.
+     * @return ResponseEntity containing a StandardResponse with the success message.
      */
-    @GetMapping("/get-all")
-    public ResponseEntity<StandardResponse> getAllCategories() {
+    @PostMapping("/save")
+    public ResponseEntity<StandardResponse> saveCategory(@RequestBody CategoryDTO categoryDTO) {
 
-        // 1. කළමනාකරුගෙන් ලැයිස්තුව ඉල්ලගන්නවා
-        List<CategoryDTO> categoryDTOList = categoryService.getAllCategories();
+        String message = categoryService.saveCategory(categoryDTO);
 
-        // 2. බන්දේසියේ තියලා යවනවා
         return new ResponseEntity<>(
-                new StandardResponse(200, "Success", categoryDTOList),
-                HttpStatus.OK
+                new StandardResponse(201, "Category created successfully", message),
+                HttpStatus.CREATED
         );
     }
 }
