@@ -12,4 +12,6 @@ public interface CategoryService {
     String saveCategory(CategoryDTO categoryDTO);
 
     List<CategoryDTO> getAllCategories();
+
+    String deleteCategory(Long categoryId);
 }

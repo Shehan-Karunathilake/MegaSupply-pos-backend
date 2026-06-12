@@ -72,4 +72,21 @@ public class CategoryServiceImpl implements CategoryService {
         // Return the populated list of DTOs
         return categoryDTOList;
     }
+
+    /**
+     * Deletes a category from the database using its ID.
+     * @param categoryId The ID of the category to delete.
+     * @return Success message.
+     */
+    @Override
+    public String deleteCategory(Long categoryId) {
+        // Database එකේ මේ ID එකට අදාළ Category එකක් තියෙනවද බලනවා
+        if (categoryRepo.existsById(categoryId)) {
+            categoryRepo.deleteById(categoryId);
+            return "Category Deleted Successfully!";
+        } else {
+            throw new RuntimeException("Category not found with ID: " + categoryId);
+        }
+    }
+
 }

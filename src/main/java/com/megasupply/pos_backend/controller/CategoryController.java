@@ -61,4 +61,20 @@ public class CategoryController {
                 HttpStatus.CREATED
         );
     }
+
+    /**
+     * Endpoint to delete an existing category.
+     * Mapped to DELETE /api/v1/categories/delete/{id}
+     */
+    @DeleteMapping("/delete/{id}")
+    public ResponseEntity<StandardResponse> deleteCategory(@PathVariable Long id) {
+
+        String message = categoryService.deleteCategory(id);
+
+        return new ResponseEntity<>(
+                new StandardResponse(200, "Success", message),
+                HttpStatus.OK
+        );
+    }
+
 }
