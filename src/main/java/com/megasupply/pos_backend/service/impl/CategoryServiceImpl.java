@@ -12,7 +12,7 @@ import java.util.List;
 
 /**
  * Implementation of the CategoryService interface.
- * Handles the business logic for all category-related operations.
+ * Handles the business logic for all category-related operations including Soft Deletion.
  * * @author K.A.S.S. Karunathillake (Reg: 123598878)
  */
 @Service
@@ -23,7 +23,8 @@ public class CategoryServiceImpl implements CategoryService {
 
     /**
      * Constructor injection for required dependencies.
-     * * @param categoryRepo Repository for database operations on Categories.
+     *
+     * @param categoryRepo Repository for database operations on Categories.
      * @param modelMapper Utility for object mapping between Entities and DTOs.
      */
     public CategoryServiceImpl(CategoryRepo categoryRepo, ModelMapper modelMapper) {
@@ -40,74 +41,75 @@ public class CategoryServiceImpl implements CategoryService {
      */
     @Override
     public String saveCategory(CategoryDTO categoryDTO) {
-        // Map the incoming DTO to a Category Entity
         Category category = modelMapper.map(categoryDTO, Category.class);
-
-        // Persist the entity to the database
         categoryRepo.save(category);
-
         return "Category Saved Successfully!";
     }
 
     /**
-     * Retrieves all categories from the database.
-     * Maps the retrieved Entities back to DTOs for safe transfer.
+     * Retrieves all ACTIVE categories from the database.
+     * Ignores categories that have been soft-deleted (isActive = false).
      *
-     * @return A list of CategoryDTOs representing all categories.
+     * @return A list of CategoryDTOs representing active categories.
      */
     @Override
     public List<CategoryDTO> getAllCategories() {
-        // Fetch all category entities from the database
-        List<Category> categories = categoryRepo.findAll();
+        // Fetch ONLY active category entities from the database
+        List<Category> categories = categoryRepo.findByIsActiveTrue();
 
-        // Initialize a list to hold the mapped DTOs
         List<CategoryDTO> categoryDTOList = new ArrayList<>();
 
-        // Iterate through the entities and map each to a DTO
         for (Category category : categories) {
             CategoryDTO dto = modelMapper.map(category, CategoryDTO.class);
             categoryDTOList.add(dto);
         }
 
-        // Return the populated list of DTOs
         return categoryDTOList;
     }
 
     /**
-     * Deletes a category from the database using its ID.
-     * @param categoryId The ID of the category to delete.
+     * Performs a SOFT DELETE on a category.
+     * Instead of permanently removing the record and causing Foreign Key constraint errors,
+     * this updates the isActive status to false.
+     *
+     * @param categoryId The ID of the category to be soft-deleted.
      * @return Success message.
      */
     @Override
     public String deleteCategory(Long categoryId) {
-        // Database එකේ මේ ID එකට අදාළ Category එකක් තියෙනවද බලනවා
         if (categoryRepo.existsById(categoryId)) {
-            categoryRepo.deleteById(categoryId);
-            return "Category Deleted Successfully!";
+            Category existingCategory = categoryRepo.findById(categoryId).get();
+
+            // 💡 Perform Soft Delete by setting isActive to false
+            existingCategory.setActive(false);
+
+            categoryRepo.save(existingCategory);
+            return "Category Soft Deleted Successfully!";
         } else {
             throw new RuntimeException("Category not found with ID: " + categoryId);
         }
     }
 
+    /**
+     * Updates the details of an existing category.
+     *
+     * @param categoryId The ID of the category to update.
+     * @param categoryDTO The new data payload for the category.
+     * @return Success message.
+     */
     @Override
     public String updateCategory(Long categoryId, CategoryDTO categoryDTO) {
-        // 1. පරණ Category එක Database එකේ තියෙනවද බලනවා
         if (categoryRepo.existsById(categoryId)) {
-
-            // 2. තියෙනවා නම් ඒක එළියට ගන්නවා
             Category existingCategory = categoryRepo.findById(categoryId).get();
 
-            // 3. අලුත් DTO එකේ තියෙන දත්ත ටික පරණ එකට දානවා (Update කරනවා)
+            // Update the entity with new values from the DTO
             existingCategory.setCategoryName(categoryDTO.getCategoryName());
             existingCategory.setDescription(categoryDTO.getDescription());
 
-            // 4. ආයෙත් Database එකේ සේව් කරනවා
             categoryRepo.save(existingCategory);
-
             return "Category Updated Successfully!";
         } else {
             throw new RuntimeException("Category not found with ID: " + categoryId);
         }
     }
-
 }
