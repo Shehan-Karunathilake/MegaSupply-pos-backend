@@ -14,4 +14,12 @@ public interface CategoryService {
     List<CategoryDTO> getAllCategories();
 
     String deleteCategory(Long categoryId);
+
+    /**
+     * Updates an existing category.
+     * @param categoryId The ID of the category to update.
+     * @param categoryDTO The new data for the category.
+     * @return Success message.
+     */
+    String updateCategory(Long categoryId, CategoryDTO categoryDTO);
 }

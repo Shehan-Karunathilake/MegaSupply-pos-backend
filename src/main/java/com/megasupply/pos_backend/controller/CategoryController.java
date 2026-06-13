@@ -77,4 +77,21 @@ public class CategoryController {
         );
     }
 
+    /**
+     * Endpoint to update an existing category.
+     * Mapped to PUT /api/v1/categories/update/{id}
+     */
+    @PutMapping("/update/{id}")
+    public ResponseEntity<StandardResponse> updateCategory(
+            @PathVariable Long id,
+            @RequestBody CategoryDTO categoryDTO) {
+
+        String message = categoryService.updateCategory(id, categoryDTO);
+
+        return new ResponseEntity<>(
+                new StandardResponse(200, "Success", message),
+                HttpStatus.OK
+        );
+    }
+
 }

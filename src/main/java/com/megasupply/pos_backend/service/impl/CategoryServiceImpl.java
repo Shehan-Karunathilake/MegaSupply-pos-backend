@@ -89,4 +89,25 @@ public class CategoryServiceImpl implements CategoryService {
         }
     }
 
+    @Override
+    public String updateCategory(Long categoryId, CategoryDTO categoryDTO) {
+        // 1. පරණ Category එක Database එකේ තියෙනවද බලනවා
+        if (categoryRepo.existsById(categoryId)) {
+
+            // 2. තියෙනවා නම් ඒක එළියට ගන්නවා
+            Category existingCategory = categoryRepo.findById(categoryId).get();
+
+            // 3. අලුත් DTO එකේ තියෙන දත්ත ටික පරණ එකට දානවා (Update කරනවා)
+            existingCategory.setCategoryName(categoryDTO.getCategoryName());
+            existingCategory.setDescription(categoryDTO.getDescription());
+
+            // 4. ආයෙත් Database එකේ සේව් කරනවා
+            categoryRepo.save(existingCategory);
+
+            return "Category Updated Successfully!";
+        } else {
+            throw new RuntimeException("Category not found with ID: " + categoryId);
+        }
+    }
+
 }
