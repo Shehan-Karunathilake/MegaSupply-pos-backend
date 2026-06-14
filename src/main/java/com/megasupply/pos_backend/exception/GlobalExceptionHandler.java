@@ -27,10 +27,14 @@ public class GlobalExceptionHandler {
 
     /**
      * Acts as a safety net for any other unhandled exceptions in the application.
-     * Maps to HTTP 500 Internal Server Error.
+     * Logs the stack trace to the console and maps to HTTP 500 Internal Server Error.
      */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<StandardResponse> handleGeneralException(Exception ex) {
+
+        // 💡 Prints the hidden error to the IntelliJ console for debugging
+        ex.printStackTrace();
+
         return new ResponseEntity<>(
                 new StandardResponse(500, "Internal Server Error", "Something went wrong: " + ex.getMessage()),
                 HttpStatus.INTERNAL_SERVER_ERROR

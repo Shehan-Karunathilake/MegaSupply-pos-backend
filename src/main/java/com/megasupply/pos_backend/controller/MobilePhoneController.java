@@ -56,4 +56,31 @@ public class MobilePhoneController {
                 HttpStatus.OK
         );
     }
+
+    /**
+     * Endpoint to update an existing mobile phone.
+     */
+    @PutMapping("/update/{id}")
+    public ResponseEntity<StandardResponse> updateMobilePhone(
+            @PathVariable Long id,
+            @RequestBody MobilePhoneDTO mobilePhoneDTO) {
+
+        String message = mobilePhoneService.updateMobilePhone(id, mobilePhoneDTO);
+        return new ResponseEntity<>(
+                new StandardResponse(200, "Success", message),
+                HttpStatus.OK
+        );
+    }
+
+    /**
+     * Endpoint to delete a mobile phone.
+     */
+    @DeleteMapping("/delete/{id}")
+    public ResponseEntity<StandardResponse> deleteMobilePhone(@PathVariable Long id) {
+        String message = mobilePhoneService.deleteMobilePhone(id);
+        return new ResponseEntity<>(
+                new StandardResponse(200, "Success", message),
+                HttpStatus.OK
+        );
+    }
 }

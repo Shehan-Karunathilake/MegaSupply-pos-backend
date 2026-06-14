@@ -11,4 +11,10 @@ public interface MobilePhoneService {
     String saveMobilePhone(MobilePhoneDTO mobilePhoneDTO);
 
     List<MobilePhoneDTO> getAllMobilePhones();
+
+    String updateMobilePhone(Long phoneId, MobilePhoneDTO mobilePhoneDTO);
+
+    String deleteMobilePhone(Long phoneId);
+
+
 }
