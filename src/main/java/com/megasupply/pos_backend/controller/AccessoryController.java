@@ -37,4 +37,25 @@ public class AccessoryController {
                 HttpStatus.OK
         );
     }
+
+    @PutMapping("/update/{id}")
+    public ResponseEntity<StandardResponse> updateAccessory(
+            @PathVariable Long id,
+            @RequestBody AccessoryDTO accessoryDTO) {
+
+        String message = accessoryService.updateAccessory(id, accessoryDTO);
+        return new ResponseEntity<>(
+                new StandardResponse(200, "Success", message),
+                HttpStatus.OK
+        );
+    }
+
+    @DeleteMapping("/delete/{id}")
+    public ResponseEntity<StandardResponse> deleteAccessory(@PathVariable Long id) {
+        String message = accessoryService.deleteAccessory(id);
+        return new ResponseEntity<>(
+                new StandardResponse(200, "Success", message),
+                HttpStatus.OK
+        );
+    }
 }

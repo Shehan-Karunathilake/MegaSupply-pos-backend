@@ -55,4 +55,32 @@ public class AccessoryServiceImpl implements AccessoryService {
 
         return accessoryDTOList;
     }
+
+    @Override
+    public String updateAccessory(Long accessoryId, AccessoryDTO accessoryDTO) {
+        Accessory existingAcc = accessoryRepo.findById(accessoryId)
+                .orElseThrow(() -> new RuntimeException("Accessory not found!"));
+
+        Category category = categoryRepo.findById(accessoryDTO.getCategory().getCategoryId())
+                .orElseThrow(() -> new RuntimeException("Invalid Category!"));
+
+        existingAcc.setBarcode(accessoryDTO.getBarcode());
+        existingAcc.setBrand(accessoryDTO.getBrand());
+        existingAcc.setItemName(accessoryDTO.getItemName());
+        existingAcc.setSellingPrice(accessoryDTO.getSellingPrice());
+        existingAcc.setStockQuantity(accessoryDTO.getStockQuantity());
+        existingAcc.setCategory(category); // 💡 Re-assign category
+
+        accessoryRepo.save(existingAcc);
+        return "Accessory Updated Successfully!";
+    }
+
+    @Override
+    public String deleteAccessory(Long accessoryId) {
+        if (!accessoryRepo.existsById(accessoryId)) {
+            throw new RuntimeException("Accessory not found!");
+        }
+        accessoryRepo.deleteById(accessoryId);
+        return "Accessory Deleted Successfully!";
+    }
 }

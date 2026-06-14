@@ -8,4 +8,8 @@ public interface AccessoryService {
     String saveAccessory(AccessoryDTO accessoryDTO);
 
     List<AccessoryDTO> getAllAccessories();
+
+    String updateAccessory(Long accessoryId, AccessoryDTO accessoryDTO);
+
+    String deleteAccessory(Long accessoryId);
 }
