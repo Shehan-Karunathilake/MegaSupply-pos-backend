@@ -8,4 +8,8 @@ public interface RepairJobService {
     String saveRepairJob(RepairJobDTO repairJobDTO);
 
     List<RepairJobDTO> getAllRepairJobs();
+
+    String updateRepairJob(Long repairId, RepairJobDTO repairJobDTO);
+
+    String deleteRepairJob(Long repairId);
 }

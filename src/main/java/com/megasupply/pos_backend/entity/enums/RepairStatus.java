@@ -1,11 +1,12 @@
 package com.megasupply.pos_backend.entity.enums;
 
 /**
- * Enum defining the current status of a repair job.
+ * Enum representing the current lifecycle state of a repair job.
+ * @author K.A.S.S. Karunathillake (Reg: 123598878)
  */
 public enum RepairStatus {
-    RECEIVED,    // ෆෝන් එක කඩේට භාර ගත්තා
-    IN_PROGRESS, // කාර්මිකයා ෆෝන් එක හදමින් ඉන්නේ
-    COMPLETED,   // හදලා ඉවරයි, කස්ටමර්ට අරන් යන්න පුළුවන්
-    DELIVERED    // කස්ටමර් ඇවිත් අරගෙන ගියා
+    PENDING,      // Repair is logged but not started
+    IN_PROGRESS,  // Technician is currently working on it
+    COMPLETED,    // Repair is finished and waiting for customer
+    DELIVERED     // Phone has been handed back to the customer
 }
