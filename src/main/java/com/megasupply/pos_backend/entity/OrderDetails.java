@@ -5,6 +5,12 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+/**
+ * Entity representing the detailed line items within a specific order.
+ * Maps to the 'order_details' table in the relational database.
+ * Supports dynamic routing by allowing relationships to either a MobilePhone or an Accessory.
+ * * @author K.A.S.S. Karunathillake (Reg: 123598878)
+ */
 @Entity
 @Table(name = "order_details")
 @Data
@@ -17,19 +23,39 @@ public class OrderDetails {
     @Column(name = "order_detail_id")
     private Long orderDetailId;
 
-    // 💡 මේක අයිති වෙන්නේ කොයි බිලටද? (Many details to One order)
+    /**
+     * The parent order this detail record belongs to.
+     * Many details can belong to one single order.
+     */
     @ManyToOne
     @JoinColumn(name = "order_id", nullable = false)
     private Orders orders;
 
-    // 💡 මේ විකුණුවේ මොන ෆෝන් එකද?
+    /**
+     * The mobile phone associated with this specific order line.
+     * 💡 Explicitly set to nullable = true because the line item might be an accessory instead.
+     */
     @ManyToOne
-    @JoinColumn(name = "phone_id", nullable = false)
+    @JoinColumn(name = "phone_id", nullable = true)
     private MobilePhone mobilePhone;
 
-    @Column(name = "order_qty")
-    private int orderQty; // කීයක් ගත්තද?
+    /**
+     * The accessory associated with this specific order line.
+     * 💡 Explicitly set to nullable = true because the line item might be a mobile phone instead.
+     */
+    @ManyToOne
+    @JoinColumn(name = "accessory_id", nullable = true)
+    private Accessory accessory;
 
-    @Column(name = "unit_price")
-    private double unitPrice; // එකක ගාණ කීයද?
+    /**
+     * The requested quantity of the item for this specific transaction.
+     */
+    @Column(name = "order_qty", nullable = false)
+    private int orderQty;
+
+    /**
+     * The frozen selling price of a single unit at the exact time of the order creation.
+     */
+    @Column(name = "unit_price", nullable = false)
+    private double unitPrice;
 }
