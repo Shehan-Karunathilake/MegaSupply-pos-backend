@@ -9,8 +9,7 @@ import java.util.List;
 
 /**
  * Data Transfer Object (DTO) representing a complete order transaction.
- * This payload is used to transfer order data between the client and server,
- * including necessary metadata for displaying order history.
+ * This payload securely transfers order data and applied discounts between the client and server.
  *
  * @author K.A.S.S. Karunathillake (Reg: 123598878)
  */
@@ -19,31 +18,24 @@ import java.util.List;
 @AllArgsConstructor
 public class OrdersDTO {
 
-    /**
-     * The unique identifier for the order.
-     * Primarily used when retrieving order history from the backend.
-     */
+    /** The unique identifier for the order. */
     private Long orderId;
 
-    /**
-     * The timestamp indicating when the order was placed.
-     * Essential for displaying transaction history logs.
-     */
+    /** The timestamp indicating when the order was placed. */
     private Date orderDate;
 
-    /**
-     * The unique identifier of the customer who placed the order.
-     * Extracted as a flat ID to simplify the JSON payload structure during checkout.
-     */
+    /** The unique identifier of the customer who placed the order. */
     private Long customerId;
 
-    /**
-     * The calculated grand total amount for the entire order.
+    /** * The finalized net total amount to be paid by the customer.
      */
     private double totalAmount;
 
     /**
-     * A collection of individual items (devices/accessories) included in this order.
+     * 💡 NEW: The total discount value applied to this specific order.
      */
+    private double discountAmount;
+
+    /** A collection of individual items (devices/accessories) included in this order. */
     private List<OrderDetailsDTO> orderDetails;
 }
