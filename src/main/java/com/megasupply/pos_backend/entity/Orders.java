@@ -10,7 +10,7 @@ import java.util.List;
 /**
  * Entity representing a complete customer order.
  * Maps to the 'orders' table in the relational database.
- * @author K.A.S.S. Karunathillake (Reg: 123598878)
+ * * @author K.A.S.S. Karunathillake (Reg: 123598878)
  */
 @Entity
 @Table(name = "orders")
@@ -34,10 +34,17 @@ public class Orders { // 'Order' is a reserved keyword in SQL, hence 'Orders'
     private double totalAmount;
 
     /**
-     * 💡 NEW: The total discount amount explicitly given for this order.
+     * The total discount amount explicitly given for this order.
      */
     @Column(name = "discount_amount")
     private double discountAmount;
+
+    /**
+     * 💡 NEW: Stores the payment method used for this transaction.
+     * Examples: "CASH", "CARD", "BANK_TRANSFER"
+     */
+    @Column(name = "payment_method", length = 50)
+    private String paymentMethod;
 
     // Many orders can belong to a single customer
     @ManyToOne
