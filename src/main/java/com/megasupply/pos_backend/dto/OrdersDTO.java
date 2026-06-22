@@ -9,7 +9,7 @@ import java.util.List;
 
 /**
  * Data Transfer Object (DTO) representing a complete order transaction.
- * This payload securely transfers order data and applied discounts between the client and server.
+ * This payload securely transfers order data, applied discounts, and payment methods between the client and server.
  *
  * @author K.A.S.S. Karunathillake (Reg: 123598878)
  */
@@ -27,14 +27,17 @@ public class OrdersDTO {
     /** The unique identifier of the customer who placed the order. */
     private Long customerId;
 
-    /** * The finalized net total amount to be paid by the customer.
-     */
+    /** The finalized net total amount to be paid by the customer. */
     private double totalAmount;
 
-    /**
-     * 💡 NEW: The total discount value applied to this specific order.
-     */
+    /** The total discount value applied to this specific order. */
     private double discountAmount;
+
+    /**
+     * 💡 NEW: The payment method used for this transaction.
+     * Expected values: "CASH", "CARD", "BANK_TRANSFER"
+     */
+    private String paymentMethod;
 
     /** A collection of individual items (devices/accessories) included in this order. */
     private List<OrderDetailsDTO> orderDetails;
