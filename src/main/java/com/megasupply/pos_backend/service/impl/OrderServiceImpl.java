@@ -24,8 +24,9 @@ import java.util.List;
 /**
  * Implementation of the OrderService.
  * Handles complex business logic for placing orders, dynamically routing between Mobile Phones
- * and Accessories, validating discounts, calculating net totals, and managing inventory.
- * @author K.A.S.S. Karunathillake (Reg: 123598878)
+ * and Accessories, validating discounts, calculating net totals, processing payment methods,
+ * and managing inventory.
+ * * @author K.A.S.S. Karunathillake (Reg: 123598878)
  */
 @Service
 public class OrderServiceImpl implements OrderService {
@@ -128,7 +129,12 @@ public class OrderServiceImpl implements OrderService {
 
         double finalNetTotal = grossTotalAmount - discount;
 
-        // 6. Update the parent order with the finalized amounts
+        // 💡 6. PAYMENT METHOD HANDLING
+        // Safely extract and assign the payment method. Defaults to "CASH" if omitted.
+        String payMethod = ordersDTO.getPaymentMethod();
+        savedOrder.setPaymentMethod(payMethod != null && !payMethod.trim().isEmpty() ? payMethod : "CASH");
+
+        // 7. Update the parent order with the finalized amounts
         savedOrder.setDiscountAmount(discount);
         savedOrder.setTotalAmount(finalNetTotal);
         ordersRepo.save(savedOrder);
