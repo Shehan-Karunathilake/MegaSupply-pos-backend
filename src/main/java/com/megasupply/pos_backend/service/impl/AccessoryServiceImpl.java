@@ -1,6 +1,7 @@
 package com.megasupply.pos_backend.service.impl;
 
 import com.megasupply.pos_backend.dto.AccessoryDTO;
+import com.megasupply.pos_backend.dto.CategoryDTO; // 💡 IMPORT ADDED: Required for mapping the Category ID within AccessoryDTO
 import com.megasupply.pos_backend.entity.Accessory;
 import com.megasupply.pos_backend.entity.Category;
 import com.megasupply.pos_backend.repo.AccessoryRepo;
@@ -8,14 +9,19 @@ import com.megasupply.pos_backend.repo.CategoryRepo;
 import com.megasupply.pos_backend.service.AccessoryService;
 import org.modelmapper.ModelMapper;
 import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
 /**
  * Implementation of the Accessory Service for Mega Supply POS.
- * Handles business logic for accessory items, category resolution, and automatic smart barcode generation.
+ * Handles business logic for accessory items, category resolution, automatic smart barcode generation,
+ * and bulk data importation via CSV files.
  *
  * @author K.A.S.S. Karunathillake (Reg: 123598878)
  */
@@ -84,7 +90,6 @@ public class AccessoryServiceImpl implements AccessoryService {
                 .orElseThrow(() -> new RuntimeException("Invalid Category!"));
 
         // 💡 SMART BARCODE GENERATION LOGIC (For updates)
-        // If the user accidentally clears the barcode during an update, generate a new one.
         if (accessoryDTO.getBarcode() == null || accessoryDTO.getBarcode().trim().isEmpty()) {
             existingAcc.setBarcode(generateSystemBarcode());
         } else {
@@ -114,9 +119,74 @@ public class AccessoryServiceImpl implements AccessoryService {
     }
 
     /**
-     * 💡 CORE UTILITY: Generates a unique 6-digit system barcode prefixed with 'SYS-'.
+     * 💡 NEW: Reads a CSV file line by line, parses the data into AccessoryDTOs,
+     * and sequentially saves them into the database using the existing robust save logic.
+     * Expected CSV Format: Brand, Item Name, Category ID, Price, Stock
+     *
+     * @param file The uploaded MultipartFile (CSV) containing accessory data.
+     * @return A success message indicating the number of successfully imported records.
+     */
+    @Override
+    public String bulkImportAccessories(MultipartFile file) {
+        int successfulImports = 0;
+
+        // Try-with-resources ensures the BufferedReader is closed automatically to prevent memory leaks
+        try (BufferedReader fileReader = new BufferedReader(new InputStreamReader(file.getInputStream(), StandardCharsets.UTF_8))) {
+            String line;
+            boolean isFirstLine = true;
+
+            // Read the file line by line
+            while ((line = fileReader.readLine()) != null) {
+
+                // Skip the header row
+                if (isFirstLine) {
+                    isFirstLine = false;
+                    continue;
+                }
+
+                // Ignore completely empty lines
+                if (line.trim().isEmpty()) {
+                    continue;
+                }
+
+                // Split the comma-separated values
+                String[] data = line.split(",");
+
+                // Ensure the line contains exactly 5 data points: [Brand, ItemName, CategoryID, Price, Stock]
+                if (data.length >= 5) {
+                    AccessoryDTO dto = new AccessoryDTO();
+
+                    // Note: We deliberately do not set the barcode.
+                    // The saveAccessory() method will automatically generate a 'SYS-' barcode for these items!
+
+                    dto.setBrand(data[0].trim());
+                    dto.setItemName(data[1].trim());
+
+                    // 💡 FIXED: Map the Category ID using a CategoryDTO to match the AccessoryDTO structure
+                    CategoryDTO categoryDTO = new CategoryDTO();
+                    categoryDTO.setCategoryId(Long.parseLong(data[2].trim()));
+                    dto.setCategory(categoryDTO);
+
+                    dto.setSellingPrice(Double.parseDouble(data[3].trim()));
+                    dto.setStockQuantity(Integer.parseInt(data[4].trim()));
+
+                    // Persist utilizing existing logic (which includes category validation & barcode generation)
+                    saveAccessory(dto);
+                    successfulImports++;
+                }
+            }
+            return successfulImports + " Accessories successfully imported and processed!";
+
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to process CSV file. Ensure format: Brand, ItemName, CategoryID, Price, Stock. Error: " + e.getMessage());
+        }
+    }
+
+    /**
+     * CORE UTILITY: Generates a unique 6-digit system barcode prefixed with 'SYS-'.
      * Example output: SYS-482910
-     * * @return A uniquely formatted barcode string for items lacking manufacturer barcodes.
+     *
+     * @return A uniquely formatted barcode string for items lacking manufacturer barcodes.
      */
     private String generateSystemBarcode() {
         Random random = new Random();
