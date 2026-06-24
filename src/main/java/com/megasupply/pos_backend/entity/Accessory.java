@@ -6,7 +6,11 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 /**
- * Entity class representing a Mobile Phone Accessory (Cases, Chargers, etc.).
+ * Entity class representing a Mobile Phone Accessory within the system.
+ * Maps to the "accessories" table in the relational database.
+ * Now includes cost tracking (buying price) to facilitate accurate net profit calculations.
+ *
+ * @author K.A.S.S. Karunathillake (Reg: 123598878)
  */
 @Entity
 @Table(name = "accessories")
@@ -27,11 +31,22 @@ public class Accessory {
     private String brand;
 
     /**
-     * Barcode or SKU for scanning at the counter.
+     * Barcode or SKU for efficient scanning at the POS counter.
      */
     @Column(name = "barcode", unique = true, length = 50)
     private String barcode;
 
+    /**
+     * 💡 NEW: The original cost price of the item from the supplier.
+     * Crucial for calculating the net profit margin (Selling Price - Buying Price).
+     * Set with a default value of 0.0 to prevent application crashes with existing legacy data.
+     */
+    @Column(name = "buying_price", nullable = false, columnDefinition = "double default 0.0")
+    private double buyingPrice;
+
+    /**
+     * The final retail price presented to the customer.
+     */
     @Column(name = "selling_price", nullable = false)
     private double sellingPrice;
 

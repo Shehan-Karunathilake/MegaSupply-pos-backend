@@ -5,7 +5,11 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 /**
- * Data Transfer Object for Accessory.
+ * Data Transfer Object (DTO) for Accessory.
+ * Acts as a secure data carrier between the frontend client and the backend service layer,
+ * now equipped to transport the supplier buying price for financial logic.
+ *
+ * @author K.A.S.S. Karunathillake (Reg: 123598878)
  */
 @Data
 @NoArgsConstructor
@@ -16,9 +20,15 @@ public class AccessoryDTO {
     private String itemName;
     private String brand;
     private String barcode;
+
+    /**
+     * 💡 NEW: Carries the supplier cost price (buying price) input from the frontend.
+     */
+    private double buyingPrice;
+
     private double sellingPrice;
     private int stockQuantity;
 
-    // Nested Category DTO
+    // Nested Category DTO to maintain relational data integrity during transfers
     private CategoryDTO category;
 }
