@@ -1,7 +1,7 @@
 package com.megasupply.pos_backend.service.impl;
 
 import com.megasupply.pos_backend.dto.AccessoryDTO;
-import com.megasupply.pos_backend.dto.CategoryDTO; // 💡 IMPORT ADDED: Required for mapping the Category ID within AccessoryDTO
+import com.megasupply.pos_backend.dto.CategoryDTO;
 import com.megasupply.pos_backend.entity.Accessory;
 import com.megasupply.pos_backend.entity.Category;
 import com.megasupply.pos_backend.repo.AccessoryRepo;
@@ -21,7 +21,7 @@ import java.util.Random;
 /**
  * Implementation of the Accessory Service for Mega Supply POS.
  * Handles business logic for accessory items, category resolution, automatic smart barcode generation,
- * and bulk data importation via CSV files.
+ * bulk data importation via CSV files, and financial tracking data integrity.
  *
  * @author K.A.S.S. Karunathillake (Reg: 123598878)
  */
@@ -54,7 +54,7 @@ public class AccessoryServiceImpl implements AccessoryService {
             accessoryDTO.setBarcode(generateSystemBarcode());
         }
 
-        // 2. Map the DTO to an Entity
+        // 2. Map the DTO to an Entity (This automatically maps the buyingPrice as well)
         Accessory accessory = modelMapper.map(accessoryDTO, Accessory.class);
 
         // 3. Link the resolved Category to the Accessory
@@ -96,9 +96,13 @@ public class AccessoryServiceImpl implements AccessoryService {
             existingAcc.setBarcode(accessoryDTO.getBarcode());
         }
 
-        // 3. Update the remaining fields manually
+        // 3. Update the remaining fields manually to prevent overwriting critical IDs
         existingAcc.setBrand(accessoryDTO.getBrand());
         existingAcc.setItemName(accessoryDTO.getItemName());
+
+        // 💡 FIXED: Explicitly mapping the updated buying price to ensure cost data persists
+        existingAcc.setBuyingPrice(accessoryDTO.getBuyingPrice());
+
         existingAcc.setSellingPrice(accessoryDTO.getSellingPrice());
         existingAcc.setStockQuantity(accessoryDTO.getStockQuantity());
         existingAcc.setCategory(category);
@@ -119,7 +123,7 @@ public class AccessoryServiceImpl implements AccessoryService {
     }
 
     /**
-     * 💡 NEW: Reads a CSV file line by line, parses the data into AccessoryDTOs,
+     * Reads a CSV file line by line, parses the data into AccessoryDTOs,
      * and sequentially saves them into the database using the existing robust save logic.
      * Expected CSV Format: Brand, Item Name, Category ID, Price, Stock
      *
@@ -158,11 +162,10 @@ public class AccessoryServiceImpl implements AccessoryService {
 
                     // Note: We deliberately do not set the barcode.
                     // The saveAccessory() method will automatically generate a 'SYS-' barcode for these items!
-
                     dto.setBrand(data[0].trim());
                     dto.setItemName(data[1].trim());
 
-                    // 💡 FIXED: Map the Category ID using a CategoryDTO to match the AccessoryDTO structure
+                    // Map the Category ID using a CategoryDTO to match the AccessoryDTO structure
                     CategoryDTO categoryDTO = new CategoryDTO();
                     categoryDTO.setCategoryId(Long.parseLong(data[2].trim()));
                     dto.setCategory(categoryDTO);
