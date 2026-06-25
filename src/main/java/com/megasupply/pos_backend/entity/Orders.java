@@ -8,9 +8,11 @@ import java.util.Date;
 import java.util.List;
 
 /**
- * Entity representing a complete customer order.
+ * Entity representing a complete customer order transaction.
  * Maps to the 'orders' table in the relational database.
- * * @author K.A.S.S. Karunathillake (Reg: 123598878)
+ * Now equipped with total net profit tracking for financial dashboard analytics.
+ *
+ * @author K.A.S.S. Karunathillake (Reg: 123598878)
  */
 @Entity
 @Table(name = "orders")
@@ -40,7 +42,15 @@ public class Orders { // 'Order' is a reserved keyword in SQL, hence 'Orders'
     private double discountAmount;
 
     /**
-     * 💡 NEW: Stores the payment method used for this transaction.
+     * 💡 NEW: Aggregated net profit for this entire order.
+     * Calculated by summing up the 'lineProfit' of all associated OrderDetails.
+     * Defaulted to 0.0 to maintain safety with older database records.
+     */
+    @Column(name = "total_profit", nullable = false, columnDefinition = "double default 0.0")
+    private double totalProfit;
+
+    /**
+     * Stores the payment method used for this transaction.
      * Examples: "CASH", "CARD", "BANK_TRANSFER"
      */
     @Column(name = "payment_method", length = 50)
