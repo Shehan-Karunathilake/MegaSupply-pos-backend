@@ -9,7 +9,9 @@ import lombok.NoArgsConstructor;
  * Entity representing the detailed line items within a specific order.
  * Maps to the 'order_details' table in the relational database.
  * Supports dynamic routing by allowing relationships to either a MobilePhone or an Accessory.
- * * @author K.A.S.S. Karunathillake (Reg: 123598878)
+ * Now includes isolated profit tracking per line item.
+ *
+ * @author K.A.S.S. Karunathillake (Reg: 123598878)
  */
 @Entity
 @Table(name = "order_details")
@@ -33,7 +35,7 @@ public class OrderDetails {
 
     /**
      * The mobile phone associated with this specific order line.
-     * 💡 Explicitly set to nullable = true because the line item might be an accessory instead.
+     * Explicitly set to nullable = true because the line item might be an accessory instead.
      */
     @ManyToOne
     @JoinColumn(name = "phone_id", nullable = true)
@@ -41,7 +43,7 @@ public class OrderDetails {
 
     /**
      * The accessory associated with this specific order line.
-     * 💡 Explicitly set to nullable = true because the line item might be a mobile phone instead.
+     * Explicitly set to nullable = true because the line item might be a mobile phone instead.
      */
     @ManyToOne
     @JoinColumn(name = "accessory_id", nullable = true)
@@ -58,4 +60,13 @@ public class OrderDetails {
      */
     @Column(name = "unit_price", nullable = false)
     private double unitPrice;
+
+    /**
+     * 💡 NEW: The net profit generated exclusively by this specific order line.
+     * Formula: (unitPrice - itemBuyingPrice) * orderQty
+     * Saved statically at the time of purchase to preserve historical financial accuracy
+     * even if the base item's cost changes in the future.
+     */
+    @Column(name = "line_profit", nullable = false, columnDefinition = "double default 0.0")
+    private double lineProfit;
 }
