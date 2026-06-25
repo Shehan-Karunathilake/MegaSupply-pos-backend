@@ -25,7 +25,7 @@ import java.util.List;
  * Implementation of the OrderService.
  * Handles complex business logic for placing orders, dynamically routing between Mobile Phones
  * and Accessories, validating discounts, calculating net totals, processing payment methods,
- * and managing inventory.
+ * managing inventory, and now tracking precise financial profit margins.
  * * @author K.A.S.S. Karunathillake (Reg: 123598878)
  */
 @Service
@@ -62,7 +62,9 @@ public class OrderServiceImpl implements OrderService {
         order.setOrderDate(new Date());
         order.setCustomer(customer);
 
-        double grossTotalAmount = 0.0; // 💡 Calculate Gross Total first
+        double grossTotalAmount = 0.0;
+        // 💡 NEW: Variable to accumulate the total base profit from all cart items
+        double totalProfit = 0.0;
 
         // 3. Persist the parent order first to generate a primary key (Order ID)
         Orders savedOrder = ordersRepo.save(order);
@@ -73,6 +75,9 @@ public class OrderServiceImpl implements OrderService {
             OrderDetails orderDetails = new OrderDetails();
             orderDetails.setOrders(savedOrder);
             orderDetails.setOrderQty(itemDTO.getOrderQty());
+
+            // Variable to hold the isolated profit for this specific line item
+            double lineProfit = 0.0;
 
             // Check if the incoming item is a Mobile Phone
             if (itemDTO.getPhoneId() != null) {
@@ -91,6 +96,9 @@ public class OrderServiceImpl implements OrderService {
 
                 // Aggregate gross total
                 grossTotalAmount += (itemDTO.getOrderQty() * phone.getSellingPrice());
+
+                // 💡 NOTE: Line profit for Mobile Phones is temporarily 0.0 until 'buyingPrice' is added to the MobilePhone entity.
+                lineProfit = 0.0;
 
             }
             // Check if the incoming item is an Accessory
@@ -111,15 +119,23 @@ public class OrderServiceImpl implements OrderService {
                 // Aggregate gross total
                 grossTotalAmount += (itemDTO.getOrderQty() * accessory.getSellingPrice());
 
+                // 💡 NEW: Calculate the line profit dynamically for this accessory
+                // Formula: (Selling Price - Supplier Cost) * Quantity Purchased
+                lineProfit = (accessory.getSellingPrice() - accessory.getBuyingPrice()) * itemDTO.getOrderQty();
+
             } else {
                 throw new IllegalArgumentException("Invalid transaction: Item must possess either a valid Phone ID or an Accessory ID.");
             }
+
+            // 💡 NEW: Assign the calculated profit to the line item and accumulate it for the master order
+            orderDetails.setLineProfit(lineProfit);
+            totalProfit += lineProfit;
 
             // Persist the individual line item
             orderDetailsRepo.save(orderDetails);
         }
 
-        // 💡 5. DISCOUNT CALCULATION & VALIDATION
+        // 5. DISCOUNT CALCULATION & VALIDATION
         double discount = ordersDTO.getDiscountAmount();
 
         // Security check: Prevent negative discounts or discounts larger than the gross total
@@ -129,14 +145,22 @@ public class OrderServiceImpl implements OrderService {
 
         double finalNetTotal = grossTotalAmount - discount;
 
-        // 💡 6. PAYMENT METHOD HANDLING
+        // 💡 NEW: Deduct the given discount from the accumulated profit.
+        // Discounts directly reduce the final net profit of the transaction.
+        double finalNetProfit = totalProfit - discount;
+
+        // 6. PAYMENT METHOD HANDLING
         // Safely extract and assign the payment method. Defaults to "CASH" if omitted.
         String payMethod = ordersDTO.getPaymentMethod();
         savedOrder.setPaymentMethod(payMethod != null && !payMethod.trim().isEmpty() ? payMethod : "CASH");
 
-        // 7. Update the parent order with the finalized amounts
+        // 7. Update the parent order with the finalized financial amounts
         savedOrder.setDiscountAmount(discount);
         savedOrder.setTotalAmount(finalNetTotal);
+
+        // 💡 NEW: Save the finalized net profit into the Orders entity
+        savedOrder.setTotalProfit(finalNetProfit);
+
         ordersRepo.save(savedOrder);
 
         return "Order placed successfully. Net Amount: Rs. " + finalNetTotal;
