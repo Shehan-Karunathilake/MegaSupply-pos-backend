@@ -10,7 +10,7 @@ import java.util.List;
 /**
  * Data Transfer Object (DTO) representing a complete order transaction.
  * This payload securely transfers order data, applied discounts, payment methods,
- * and now financial profit metrics between the client and server.
+ * and financial profit metrics between the client and server.
  *
  * @author K.A.S.S. Karunathillake (Reg: 123598878)
  */
@@ -35,10 +35,11 @@ public class OrdersDTO {
     private double discountAmount;
 
     /**
-     * 💡 NEW: Transports the calculated net profit of the order to the frontend.
-     * Crucial for rendering real-time financial analytics on the dashboard.
+     * 💡 FIXED: Changed primitive 'double' to wrapper class 'Double'.
+     * This ensures safe JSON deserialization and prevents HttpMessageNotReadableException
+     * if the frontend temporarily sends a null value for totalProfit during checkout.
      */
-    private double totalProfit;
+    private Double totalProfit;
 
     /**
      * The payment method used for this transaction.
