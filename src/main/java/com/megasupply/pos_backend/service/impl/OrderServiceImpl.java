@@ -25,7 +25,7 @@ import java.util.List;
  * Implementation of the OrderService.
  * Handles complex business logic for placing orders, dynamically routing between Mobile Phones
  * and Accessories, validating discounts, calculating net totals, processing payment methods,
- * managing inventory, and now tracking precise financial profit margins.
+ * managing inventory, and tracking precise financial profit margins for all items.
  * * @author K.A.S.S. Karunathillake (Reg: 123598878)
  */
 @Service
@@ -63,7 +63,7 @@ public class OrderServiceImpl implements OrderService {
         order.setCustomer(customer);
 
         double grossTotalAmount = 0.0;
-        // 💡 NEW: Variable to accumulate the total base profit from all cart items
+        // Variable to accumulate the total base profit from all cart items
         double totalProfit = 0.0;
 
         // 3. Persist the parent order first to generate a primary key (Order ID)
@@ -97,8 +97,9 @@ public class OrderServiceImpl implements OrderService {
                 // Aggregate gross total
                 grossTotalAmount += (itemDTO.getOrderQty() * phone.getSellingPrice());
 
-                // 💡 NOTE: Line profit for Mobile Phones is temporarily 0.0 until 'buyingPrice' is added to the MobilePhone entity.
-                lineProfit = 0.0;
+                // 💡 NEW: Calculate the line profit dynamically for this Mobile Phone
+                // Formula: (Selling Price - Supplier Cost) * Quantity Purchased
+                lineProfit = (phone.getSellingPrice() - phone.getBuyingPrice()) * itemDTO.getOrderQty();
 
             }
             // Check if the incoming item is an Accessory
@@ -119,15 +120,14 @@ public class OrderServiceImpl implements OrderService {
                 // Aggregate gross total
                 grossTotalAmount += (itemDTO.getOrderQty() * accessory.getSellingPrice());
 
-                // 💡 NEW: Calculate the line profit dynamically for this accessory
-                // Formula: (Selling Price - Supplier Cost) * Quantity Purchased
+                // Calculate the line profit dynamically for this accessory
                 lineProfit = (accessory.getSellingPrice() - accessory.getBuyingPrice()) * itemDTO.getOrderQty();
 
             } else {
                 throw new IllegalArgumentException("Invalid transaction: Item must possess either a valid Phone ID or an Accessory ID.");
             }
 
-            // 💡 NEW: Assign the calculated profit to the line item and accumulate it for the master order
+            // Assign the calculated profit to the line item and accumulate it for the master order
             orderDetails.setLineProfit(lineProfit);
             totalProfit += lineProfit;
 
@@ -145,8 +145,7 @@ public class OrderServiceImpl implements OrderService {
 
         double finalNetTotal = grossTotalAmount - discount;
 
-        // 💡 NEW: Deduct the given discount from the accumulated profit.
-        // Discounts directly reduce the final net profit of the transaction.
+        // Deduct the given discount from the accumulated profit.
         double finalNetProfit = totalProfit - discount;
 
         // 6. PAYMENT METHOD HANDLING
@@ -157,8 +156,6 @@ public class OrderServiceImpl implements OrderService {
         // 7. Update the parent order with the finalized financial amounts
         savedOrder.setDiscountAmount(discount);
         savedOrder.setTotalAmount(finalNetTotal);
-
-        // 💡 NEW: Save the finalized net profit into the Orders entity
         savedOrder.setTotalProfit(finalNetProfit);
 
         ordersRepo.save(savedOrder);
