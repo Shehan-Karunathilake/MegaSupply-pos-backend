@@ -7,6 +7,10 @@ import lombok.NoArgsConstructor;
 
 /**
  * Entity class representing a Mobile Phone in the inventory.
+ * Maps to the "mobile_phones" table in the relational database.
+ * Now includes cost tracking (buying price) to facilitate accurate net profit calculations.
+ *
+ * @author K.A.S.S. Karunathillake (Reg: 123598878)
  */
 @Entity
 @Table(name = "mobile_phones")
@@ -32,6 +36,14 @@ public class MobilePhone {
      */
     @Column(name = "imei_number", unique = true, nullable = false, length = 20)
     private String imeiNumber;
+
+    /**
+     * 💡 NEW: The original cost price of the mobile phone from the supplier.
+     * Crucial for calculating the net profit margin (Selling Price - Buying Price).
+     * Set with a default value of 0.0 to prevent application crashes with existing legacy data.
+     */
+    @Column(name = "buying_price", nullable = false, columnDefinition = "double default 0.0")
+    private double buyingPrice;
 
     @Column(name = "selling_price", nullable = false)
     private double sellingPrice;
