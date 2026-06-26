@@ -6,7 +6,10 @@ import lombok.NoArgsConstructor;
 
 /**
  * Data Transfer Object for Mobile Phone.
- * Used to securely transfer phone data between the frontend and backend.
+ * Acts as a secure data carrier between the frontend client and the backend service layer,
+ * now equipped to transport the supplier buying price for financial logic.
+ *
+ * @author K.A.S.S. Karunathillake (Reg: 123598878)
  */
 @Data
 @NoArgsConstructor
@@ -17,6 +20,12 @@ public class MobilePhoneDTO {
     private String brand;
     private String model;
     private String imeiNumber;
+
+    /**
+     * 💡 NEW: Carries the supplier cost price (buying price) input from the frontend.
+     */
+    private double buyingPrice;
+
     private double sellingPrice;
     private int stockQuantity;
 
