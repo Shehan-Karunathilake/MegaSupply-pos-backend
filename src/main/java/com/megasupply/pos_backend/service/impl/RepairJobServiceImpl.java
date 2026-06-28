@@ -13,8 +13,9 @@ import java.util.List;
 
 /**
  * Implementation of the RepairJobService.
- * Handles the business logic for managing mobile repair operations and state transitions.
- * @author K.A.S.S. Karunathillake (Reg: 123598878)
+ * Handles the core business logic for managing mobile repair operations, state transitions,
+ * and integrates the automated Mock SMS Notification gateway for customer engagement.
+ * * @author K.A.S.S. Karunathillake (Reg: 123598878)
  */
 @Service
 public class RepairJobServiceImpl implements RepairJobService {
@@ -31,7 +32,7 @@ public class RepairJobServiceImpl implements RepairJobService {
     public String saveRepairJob(RepairJobDTO repairJobDTO) {
         RepairJob repairJob = modelMapper.map(repairJobDTO, RepairJob.class);
 
-        // 💡 THE MAGIC: If a new phone is added, explicitly set its status to PENDING
+        // Explicitly set the initial state to PENDING for new incoming repair jobs
         if (repairJob.getStatus() == null) {
             repairJob.setStatus(RepairStatus.PENDING);
         }
@@ -56,15 +57,32 @@ public class RepairJobServiceImpl implements RepairJobService {
         RepairJob existingJob = repairJobRepo.findById(repairId)
                 .orElseThrow(() -> new RuntimeException("Repair Job not found with ID: " + repairId));
 
-        // Update details including the new status (e.g., changing from PENDING to COMPLETED)
+        // 💡 Capture the old status before updating, to detect if a state transition occurred
+        RepairStatus previousStatus = existingJob.getStatus();
+        RepairStatus newStatus = repairJobDTO.getStatus();
+
+        // Update domain entity fields with the new values
         existingJob.setCustomerName(repairJobDTO.getCustomerName());
         existingJob.setContactNumber(repairJobDTO.getContactNumber());
         existingJob.setDeviceModel(repairJobDTO.getDeviceModel());
         existingJob.setIssueDescription(repairJobDTO.getIssueDescription());
         existingJob.setEstimatedCost(repairJobDTO.getEstimatedCost());
-        existingJob.setStatus(repairJobDTO.getStatus());
+        existingJob.setStatus(newStatus);
 
+        // Persist the updated state to the database
         repairJobRepo.save(existingJob);
+
+        // 💡 THE MAGIC: Event-Driven SMS Notification Trigger
+        // Only send an SMS if the status actually changed AND it changed to a notify-able state.
+        if (previousStatus != newStatus && (newStatus == RepairStatus.COMPLETED || newStatus == RepairStatus.DELIVERED)) {
+            sendMockSmsNotification(
+                    existingJob.getContactNumber(),
+                    existingJob.getCustomerName(),
+                    existingJob.getDeviceModel(),
+                    newStatus
+            );
+        }
+
         return "Repair Job Updated Successfully!";
     }
 
@@ -75,5 +93,30 @@ public class RepairJobServiceImpl implements RepairJobService {
         }
         repairJobRepo.deleteById(repairId);
         return "Repair Job Deleted Successfully!";
+    }
+
+    /**
+     * 💡 HELPER METHOD: Simulates an external SMS Gateway API call.
+     * Formats and prints a professional text message to the server console.
+     * In a production environment, this method would utilize an API like Twilio or AWS SNS.
+     *
+     * @param contactNumber The customer's mobile number.
+     * @param customerName The customer's registered name.
+     * @param deviceModel The specific device being repaired.
+     * @param status The newly updated lifecycle status triggering the message.
+     */
+    private void sendMockSmsNotification(String contactNumber, String customerName, String deviceModel, RepairStatus status) {
+        System.out.println("\n=====================================================");
+        System.out.println("📨 MOCK SMS GATEWAY - MESSAGE DISPATCHED");
+        System.out.println("=====================================================");
+        System.out.println("To      : " + contactNumber);
+
+        if (status == RepairStatus.COMPLETED) {
+            System.out.println("Message : Dear " + customerName + ", good news! Your device (" + deviceModel + ") repair is now COMPLETED. Please visit MegaSupply to collect it.");
+        } else if (status == RepairStatus.DELIVERED) {
+            System.out.println("Message : Dear " + customerName + ", your device (" + deviceModel + ") has been successfully DELIVERED. Thank you for choosing MegaSupply!");
+        }
+
+        System.out.println("=====================================================\n");
     }
 }
