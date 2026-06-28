@@ -1,12 +1,13 @@
 package com.megasupply.pos_backend.entity.enums;
 
 /**
- * Enum representing the current lifecycle state of a repair job.
- * @author K.A.S.S. Karunathillake (Reg: 123598878)
+ * Enum representing the structured lifecycle states of a repair job.
+ * These states act as triggers for operational workflows and automated customer SMS notifications.
+ * * @author K.A.S.S. Karunathillake (Reg: 123598878)
  */
 public enum RepairStatus {
-    PENDING,      // Repair is logged but not started
-    IN_PROGRESS,  // Technician is currently working on it
-    COMPLETED,    // Repair is finished and waiting for customer
-    DELIVERED     // Phone has been handed back to the customer
+    PENDING,      // Repair job is logged into the system but diagnostics haven't started.
+    IN_PROGRESS,  // Technician is actively diagnosing or repairing the device.
+    COMPLETED,    // Repair is successfully finished. (💡 Triggers SMS: "Ready for collection")
+    DELIVERED     // Device has been successfully handed back to the customer. (💡 Triggers SMS: "Thank you")
 }
