@@ -8,6 +8,10 @@ import lombok.NoArgsConstructor;
 
 /**
  * Entity class representing a Mobile Phone Repair Order.
+ * Maps to the "repair_jobs" table in the database and holds crucial customer
+ * and device information required for servicing and automated notifications.
+ *
+ * @author K.A.S.S. Karunathillake (Reg: 123598878)
  */
 @Entity
 @Table(name = "repair_jobs")
@@ -24,6 +28,10 @@ public class RepairJob {
     @Column(name = "customer_name", nullable = false, length = 100)
     private String customerName;
 
+    /**
+     * Essential for the automated SMS Gateway integration.
+     * Stores the customer's mobile number to dispatch status updates.
+     */
     @Column(name = "contact_number", nullable = false, length = 15)
     private String contactNumber;
 
@@ -37,9 +45,9 @@ public class RepairJob {
     private double estimatedCost;
 
     /**
-     * 💡 Using the Enum here!
-     * @Enumerated(EnumType.STRING) saves the word (e.g., "RECEIVED") in the database,
-     * instead of a number like 0 or 1. This is much safer and readable.
+     * Defines the current lifecycle state of the repair job.
+     * Persisted as a readable String (e.g., "COMPLETED") via @Enumerated annotation
+     * to maintain database readability and strict type safety.
      */
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false)
