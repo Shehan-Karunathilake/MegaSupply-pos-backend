@@ -19,8 +19,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 
 /**
- * Controller handling user authentication, registration, and secure token management.
- * Implements a dual-token architecture (Access & Refresh Tokens) for enhanced security.
+ * REST Controller handling user authentication, registration, and secure token management.
+ * Implements a dual-token architecture (Access & Refresh Tokens) and securely dispatches
+ * Role-Based Access Control (RBAC) data to the client frontend.
  * * @author K.A.S.S. Karunathillake (Reg: 123598878)
  */
 @RestController
@@ -34,7 +35,9 @@ public class AuthController {
     private final UserRepo userRepo;
     private final PasswordEncoder passwordEncoder;
 
-    // Constructor injection for all required security and database components
+    /**
+     * Constructor injection for required security, utility, and repository components.
+     */
     public AuthController(AuthenticationManager authenticationManager, CustomUserDetailsService userDetailsService, JwtUtil jwtUtil, UserRepo userRepo, PasswordEncoder passwordEncoder) {
         this.authenticationManager = authenticationManager;
         this.userDetailsService = userDetailsService;
@@ -44,15 +47,15 @@ public class AuthController {
     }
 
     /**
-     * Registers a new user in the system with a securely hashed password.
+     * Registers a new employee/user in the system with a securely hashed password.
      *
-     * @param registrationDTO DTO containing the new user's details in plain text.
-     * @return StandardResponse indicating successful registration.
+     * @param registrationDTO Data Transfer Object containing the new user's details in plain text.
+     * @return ResponseEntity with a StandardResponse indicating successful registration.
      */
     @PostMapping("/register")
     public ResponseEntity<StandardResponse> register(@RequestBody UserRegistrationDTO registrationDTO) {
 
-        // 1. Check if the username already exists to prevent duplicates
+        // 1. Verify username availability to prevent database constraint violations
         if (userRepo.findByUsername(registrationDTO.getUsername()).isPresent()) {
             return new ResponseEntity<>(
                     new StandardResponse(400, "Bad Request", "Username already exists!"),
@@ -60,20 +63,20 @@ public class AuthController {
             );
         }
 
-        // 2. Create a new User entity and map the incoming details
+        // 2. Initialize a new User entity and map the incoming payload
         User newUser = new User();
         newUser.setFullName(registrationDTO.getFullName());
         newUser.setUsername(registrationDTO.getUsername());
 
-        // Safely convert the string role to the Role Enum (e.g., "admin" -> Role.ADMIN)
+        // Safely parse the string role to the Role Enum (e.g., "admin" -> Role.ADMIN)
         newUser.setRole(Role.valueOf(registrationDTO.getRole().toUpperCase()));
         newUser.setActive(true);
 
-        // 3. Hash the plain text password BEFORE saving it to the database
+        // 3. Cryptographically hash the plain text password BEFORE persisting to the database
         String hashedPassword = passwordEncoder.encode(registrationDTO.getPassword());
         newUser.setPassword(hashedPassword);
 
-        // 4. Save the secured user record to the database
+        // 4. Persist the secured user record
         userRepo.save(newUser);
 
         return new ResponseEntity<>(
@@ -83,15 +86,16 @@ public class AuthController {
     }
 
     /**
-     * Authenticates user credentials and returns both Access and Refresh tokens.
+     * Authenticates user credentials, generates secure JWTs, and dispatches the user's role
+     * to enable dynamic UI rendering on the frontend client.
      *
-     * @param authRequest DTO containing username and password.
-     * @return StandardResponse containing the AuthResponseDTO with both tokens.
+     * @param authRequest Payload containing the login username and password.
+     * @return ResponseEntity containing the AuthResponseDTO with tokens and the assigned Role.
      */
     @PostMapping("/login")
     public ResponseEntity<StandardResponse> login(@RequestBody AuthRequestDTO authRequest) {
         try {
-            // Authenticate the user via Spring Security
+            // 1. Authenticate the user credentials via Spring Security's AuthenticationManager
             authenticationManager.authenticate(
                     new UsernamePasswordAuthenticationToken(authRequest.getUsername(), authRequest.getPassword())
             );
@@ -102,15 +106,24 @@ public class AuthController {
             );
         }
 
-        // Load the authenticated user's details
+        // 2. Load the authenticated user's details required for JWT payload generation
         final UserDetails userDetails = userDetailsService.loadUserByUsername(authRequest.getUsername());
 
-        // Generate both short-lived Access Token and long-lived Refresh Token
+        // 3. 💡 NEW: Fetch the actual User entity from the database to extract their specific Role (ADMIN/CASHIER)
+        User user = userRepo.findByUsername(authRequest.getUsername())
+                .orElseThrow(() -> new RuntimeException("Authenticated user data could not be retrieved."));
+
+        // 4. Generate both the short-lived Access Token and long-lived Refresh Token
         final String accessToken = jwtUtil.generateToken(userDetails);
         final String refreshToken = jwtUtil.generateRefreshToken(userDetails);
 
-        // Package both tokens into the response DTO
-        AuthResponseDTO authResponse = new AuthResponseDTO(userDetails.getUsername(), accessToken, refreshToken);
+        // 5. 💡 UPDATED: Package both tokens AND the user role into the response DTO for the frontend
+        AuthResponseDTO authResponse = new AuthResponseDTO(
+                userDetails.getUsername(),
+                user.getRole().name(), // Extracts "ADMIN" or "CASHIER"
+                accessToken,
+                refreshToken
+        );
 
         return new ResponseEntity<>(
                 new StandardResponse(200, "Success", authResponse),
@@ -119,31 +132,42 @@ public class AuthController {
     }
 
     /**
-     * Issues a new Access Token using a valid Refresh Token without requiring user credentials.
+     * Issues a new Access Token using a valid Refresh Token without requiring manual user login.
+     * Also securely re-transmits the user's role to maintain frontend UI state.
      *
-     * @param requestDTO DTO containing the valid Refresh Token.
-     * @return StandardResponse containing the new Access Token and the existing Refresh Token.
+     * @param requestDTO Payload containing the active Refresh Token.
+     * @return ResponseEntity containing the new Access Token, existing Refresh Token, and Role.
      */
     @PostMapping("/refresh-token")
     public ResponseEntity<StandardResponse> refreshToken(@RequestBody RefreshTokenRequestDTO requestDTO) {
         String requestRefreshToken = requestDTO.getRefreshToken();
 
         try {
-            // Extract the username from the provided Refresh Token
+            // Extract the username (subject) from the provided Refresh Token
             String username = jwtUtil.extractUsername(requestRefreshToken);
 
             if (username != null) {
                 // Load user details from the database
                 UserDetails userDetails = userDetailsService.loadUserByUsername(username);
 
-                // Validate the token (checks signature and expiration date)
+                // Validate the token's cryptographic signature and expiration timeline
                 if (jwtUtil.validateToken(requestRefreshToken, userDetails)) {
 
                     // Generate a brand new short-lived Access Token
                     String newAccessToken = jwtUtil.generateToken(userDetails);
 
-                    // Return the new Access Token while keeping the same Refresh Token
-                    AuthResponseDTO authResponse = new AuthResponseDTO(username, newAccessToken, requestRefreshToken);
+                    // 💡 NEW: Re-fetch the user to ensure the frontend role state is maintained upon refresh
+                    User user = userRepo.findByUsername(username)
+                            .orElseThrow(() -> new RuntimeException("User not found during token refresh."));
+
+                    // 💡 UPDATED: Return the new Access Token along with the resolved Role
+                    AuthResponseDTO authResponse = new AuthResponseDTO(
+                            username,
+                            user.getRole().name(),
+                            newAccessToken,
+                            requestRefreshToken
+                    );
+
                     return new ResponseEntity<>(
                             new StandardResponse(200, "Token Refreshed Successfully", authResponse),
                             HttpStatus.OK
@@ -151,14 +175,14 @@ public class AuthController {
                 }
             }
         } catch (Exception e) {
-            // Handle cases where the token is malformed, tampered with, or expired
+            // Gracefully handle cases where the token is malformed, tampered with, or expired
             return new ResponseEntity<>(
                     new StandardResponse(403, "Forbidden", "Invalid or Expired Refresh Token! Please login again."),
                     HttpStatus.FORBIDDEN
             );
         }
 
-        // Fallback for any other authentication failures during refresh
+        // Fallback response for any other unexpected authentication failures
         return new ResponseEntity<>(
                 new StandardResponse(403, "Forbidden", "Authentication Failed!"),
                 HttpStatus.FORBIDDEN
