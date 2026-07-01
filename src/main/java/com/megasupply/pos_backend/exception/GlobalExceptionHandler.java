@@ -3,19 +3,42 @@ package com.megasupply.pos_backend.exception;
 import com.megasupply.pos_backend.util.StandardResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException; // 💡 IMPORT THIS for RBAC error handling
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 /**
- * Global exception handler that intercepts all exceptions thrown across the application
- * and formats them into a unified StandardResponse structure.
+ * Global exception handler that intercepts all exceptions thrown across the application.
+ * Centralizes error handling to ensure a unified and predictable StandardResponse structure
+ * for all API clients, improving frontend debugging and user experience.
+ *
+ * @author K.A.S.S. Karunathillake (Reg: 123598878)
  */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
     /**
-     * Handles specific cases where a resource is not found.
+     * 💡 NEW: Handles cases where an authenticated user attempts to access a resource or endpoint
+     * without the required role-based permissions (e.g., a Cashier trying to delete an item).
+     * Maps to HTTP 403 Forbidden.
+     *
+     * @param ex The intercepted AccessDeniedException thrown by @PreAuthorize.
+     * @return ResponseEntity containing a unified access denied message.
+     */
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<StandardResponse> handleAccessDeniedException(AccessDeniedException ex) {
+        return new ResponseEntity<>(
+                new StandardResponse(403, "Forbidden", "Access Denied: You do not have the required administrative privileges to perform this action!"),
+                HttpStatus.FORBIDDEN
+        );
+    }
+
+    /**
+     * Handles specific cases where a requested entity or resource is not found in the database.
      * Maps to HTTP 404 Not Found.
+     *
+     * @param ex The intercepted NotFoundException.
+     * @return ResponseEntity with a unified error format.
      */
     @ExceptionHandler(NotFoundException.class)
     public ResponseEntity<StandardResponse> handleNotFoundException(NotFoundException ex) {
@@ -26,17 +49,21 @@ public class GlobalExceptionHandler {
     }
 
     /**
-     * Acts as a safety net for any other unhandled exceptions in the application.
-     * Logs the stack trace to the console and maps to HTTP 500 Internal Server Error.
+     * Acts as a global safety net for any unexpected runtime exceptions in the application.
+     * Prevents raw stack traces from leaking to the frontend while logging them for internal debugging.
+     * Maps to HTTP 500 Internal Server Error.
+     *
+     * @param ex The intercepted generic Exception.
+     * @return ResponseEntity with a unified generic error format.
      */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<StandardResponse> handleGeneralException(Exception ex) {
 
-        // 💡 Prints the hidden error to the IntelliJ console for debugging
+        // Logs the exact error trace to the server console (e.g., IntelliJ) for developer debugging
         ex.printStackTrace();
 
         return new ResponseEntity<>(
-                new StandardResponse(500, "Internal Server Error", "Something went wrong: " + ex.getMessage()),
+                new StandardResponse(500, "Internal Server Error", "An unexpected system error occurred: " + ex.getMessage()),
                 HttpStatus.INTERNAL_SERVER_ERROR
         );
     }
