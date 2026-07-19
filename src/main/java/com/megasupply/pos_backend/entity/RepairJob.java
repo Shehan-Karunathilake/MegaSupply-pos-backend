@@ -10,6 +10,7 @@ import lombok.NoArgsConstructor;
  * Entity class representing a Mobile Phone Repair Order.
  * Maps to the "repair_jobs" table in the database and holds crucial customer
  * and device information required for servicing and automated notifications.
+ * Now integrated with secure UUID tracking for public customer status portals.
  *
  * @author K.A.S.S. Karunathillake (Reg: 123598878)
  */
@@ -52,5 +53,12 @@ public class RepairJob {
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false)
     private RepairStatus status;
+
+    /**
+     * A secure, unguessable Universally Unique Identifier (UUID) generated for each repair job.
+     * This acts as the public tracking code for customers to view their repair status via QR code without authentication.
+     */
+    @Column(name = "tracking_code", unique = true, updatable = false)
+    private String trackingCode;
 
 }
