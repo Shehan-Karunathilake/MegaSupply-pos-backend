@@ -25,8 +25,9 @@ import java.util.List;
  * Implementation of the OrderService.
  * Handles complex business logic for placing orders, dynamically routing between Mobile Phones
  * and Accessories, validating discounts, calculating net totals, processing payment methods,
- * managing inventory, and tracking precise financial profit margins for all items.
- * * @author K.A.S.S. Karunathillake (Reg: 123598878)
+ * managing inventory, tracking precise financial profit margins, and awarding Customer Loyalty Points.
+ *
+ * @author K.A.S.S. Karunathillake (Reg: 123598878)
  */
 @Service
 public class OrderServiceImpl implements OrderService {
@@ -97,7 +98,7 @@ public class OrderServiceImpl implements OrderService {
                 // Aggregate gross total
                 grossTotalAmount += (itemDTO.getOrderQty() * phone.getSellingPrice());
 
-                // 💡 NEW: Calculate the line profit dynamically for this Mobile Phone
+                // Calculate the line profit dynamically for this Mobile Phone
                 // Formula: (Selling Price - Supplier Cost) * Quantity Purchased
                 lineProfit = (phone.getSellingPrice() - phone.getBuyingPrice()) * itemDTO.getOrderQty();
 
@@ -159,6 +160,15 @@ public class OrderServiceImpl implements OrderService {
         savedOrder.setTotalProfit(finalNetProfit);
 
         ordersRepo.save(savedOrder);
+
+        // 8. 💡 CUSTOMER LOYALTY PROGRAM LOGIC
+        // Dynamically calculate reward points based on the final transaction value.
+        // Award ratio: 1 point for every 100 Rs spent.
+        int earnedPoints = (int) (finalNetTotal / 100);
+
+        // Update the customer's total loyalty point balance and persist to the database.
+        customer.setLoyaltyPoints(customer.getLoyaltyPoints() + earnedPoints);
+        customerRepo.save(customer);
 
         return "Order placed successfully. Net Amount: Rs. " + finalNetTotal;
     }
