@@ -10,12 +10,14 @@ import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID; // 💡 NEW: Required for generating secure tracking codes
 
 /**
  * Implementation of the RepairJobService.
  * Handles the core business logic for managing mobile repair operations, state transitions,
- * and integrates the automated Mock SMS Notification gateway for customer engagement.
- * * @author K.A.S.S. Karunathillake (Reg: 123598878)
+ * generating secure public tracking codes, and integrates the automated Mock SMS Notification gateway.
+ *
+ * @author K.A.S.S. Karunathillake (Reg: 123598878)
  */
 @Service
 public class RepairJobServiceImpl implements RepairJobService {
@@ -37,6 +39,10 @@ public class RepairJobServiceImpl implements RepairJobService {
             repairJob.setStatus(RepairStatus.PENDING);
         }
 
+        // 💡 NEW: Generate a secure, unguessable tracking UUID for the QR code and customer portal.
+        // This ensures every repair job has a unique public identifier from the moment of creation.
+        repairJob.setTrackingCode(UUID.randomUUID().toString());
+
         repairJobRepo.save(repairJob);
         return "Repair Job Saved Successfully!";
     }
@@ -57,7 +63,7 @@ public class RepairJobServiceImpl implements RepairJobService {
         RepairJob existingJob = repairJobRepo.findById(repairId)
                 .orElseThrow(() -> new RuntimeException("Repair Job not found with ID: " + repairId));
 
-        // 💡 Capture the old status before updating, to detect if a state transition occurred
+        // Capture the old status before updating, to detect if a state transition occurred
         RepairStatus previousStatus = existingJob.getStatus();
         RepairStatus newStatus = repairJobDTO.getStatus();
 
@@ -72,7 +78,7 @@ public class RepairJobServiceImpl implements RepairJobService {
         // Persist the updated state to the database
         repairJobRepo.save(existingJob);
 
-        // 💡 THE MAGIC: Event-Driven SMS Notification Trigger
+        // THE MAGIC: Event-Driven SMS Notification Trigger
         // Only send an SMS if the status actually changed AND it changed to a notify-able state.
         if (previousStatus != newStatus && (newStatus == RepairStatus.COMPLETED || newStatus == RepairStatus.DELIVERED)) {
             sendMockSmsNotification(
@@ -96,7 +102,7 @@ public class RepairJobServiceImpl implements RepairJobService {
     }
 
     /**
-     * 💡 HELPER METHOD: Simulates an external SMS Gateway API call.
+     * HELPER METHOD: Simulates an external SMS Gateway API call.
      * Formats and prints a professional text message to the server console.
      * In a production environment, this method would utilize an API like Twilio or AWS SNS.
      *
