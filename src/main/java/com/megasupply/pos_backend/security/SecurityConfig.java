@@ -20,12 +20,14 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import java.util.Arrays;
 
 /**
- * Main security configuration class.
+ * Main security configuration class for the POS backend.
  * Defines access rules, password encoding, CORS policies, and registers the custom JWT filter.
+ *
+ * @author K.A.S.S. Karunathillake (Reg: 123598878)
  */
 @Configuration
 @EnableWebSecurity
-@EnableMethodSecurity // 💡 NEW: Activates method-level security annotations like @PreAuthorize across the application
+@EnableMethodSecurity // Activates method-level security annotations like @PreAuthorize across the application
 public class SecurityConfig {
 
     private final JwtRequestFilter jwtRequestFilter;
@@ -58,9 +60,14 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         // Allow unauthenticated access to the authentication endpoints (login/register)
                         .requestMatchers("/api/v1/auth/**").permitAll()
+
+                        // 💡 NEW: Allow unauthenticated access to the public APIs (e.g., Customer Repair Tracking)
+                        .requestMatchers("/api/v1/public/**").permitAll()
+
                         // Allow unauthenticated access to Swagger UI for API documentation
                         .requestMatchers("/swagger-ui/**", "/v3/api-docs/**").permitAll()
-                        // All other requests must be authenticated
+
+                        // All other requests must be authenticated via JWT
                         .anyRequest().authenticated()
                 )
 
