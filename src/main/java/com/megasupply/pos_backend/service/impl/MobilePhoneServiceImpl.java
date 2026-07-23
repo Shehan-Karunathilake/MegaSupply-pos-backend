@@ -7,6 +7,8 @@ import com.megasupply.pos_backend.repo.CategoryRepo;
 import com.megasupply.pos_backend.repo.MobilePhoneRepo;
 import com.megasupply.pos_backend.service.MobilePhoneService;
 import org.modelmapper.ModelMapper;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -15,7 +17,8 @@ import java.util.List;
 /**
  * Implementation of the MobilePhoneService.
  * Handles the business logic for managing mobile phone inventory, ensuring data integrity,
- * and seamlessly processing financial cost modifications.
+ * seamlessly processing financial cost modifications, and integrating in-memory caching for performance optimization.
+ *
  * @author K.A.S.S. Karunathillake (Reg: 123598878)
  */
 @Service
@@ -37,11 +40,13 @@ public class MobilePhoneServiceImpl implements MobilePhoneService {
     /**
      * Saves a new mobile phone record into the database.
      * Validates the existence of the associated category to prevent transient property exceptions.
+     * Flushes the 'mobilePhonesCache' entirely to prevent serving stale data to the client.
      *
      * @param mobilePhoneDTO The data transfer object containing mobile phone details (including buying price).
      * @return A success message upon successful persistence.
      */
     @Override
+    @CacheEvict(value = "mobilePhonesCache", allEntries = true)
     public String saveMobilePhone(MobilePhoneDTO mobilePhoneDTO) {
 
         // 1. Fetch the managed Category entity from the database to ensure it exists
@@ -49,7 +54,6 @@ public class MobilePhoneServiceImpl implements MobilePhoneService {
                 .orElseThrow(() -> new RuntimeException("Invalid Category! Please select a valid category from the system."));
 
         // 2. Map the incoming DTO to the MobilePhone entity
-        // 💡 Note: ModelMapper automatically maps the newly added 'buyingPrice' field.
         MobilePhone mobilePhone = modelMapper.map(mobilePhoneDTO, MobilePhone.class);
 
         // 3. Explicitly set the managed category to ensure referential integrity
@@ -63,10 +67,12 @@ public class MobilePhoneServiceImpl implements MobilePhoneService {
 
     /**
      * Retrieves a list of all registered mobile phones.
+     * Caches the result to optimize performance and significantly reduce database I/O overhead.
      *
      * @return A list of MobilePhoneDTOs representing the current inventory.
      */
     @Override
+    @Cacheable(value = "mobilePhonesCache")
     public List<MobilePhoneDTO> getAllMobilePhones() {
 
         List<MobilePhone> phones = mobilePhoneRepo.findAll();
@@ -82,12 +88,14 @@ public class MobilePhoneServiceImpl implements MobilePhoneService {
     /**
      * Updates an existing mobile phone record.
      * Ensures both the mobile phone and the updated category exist before applying changes.
+     * Flushes the 'mobilePhonesCache' entirely to ensure cache consistency.
      *
      * @param phoneId The unique identifier of the phone to update.
      * @param mobilePhoneDTO The DTO containing the updated values.
      * @return A success message upon successful update.
      */
     @Override
+    @CacheEvict(value = "mobilePhonesCache", allEntries = true)
     public String updateMobilePhone(Long phoneId, MobilePhoneDTO mobilePhoneDTO) {
 
         MobilePhone existingPhone = mobilePhoneRepo.findById(phoneId)
@@ -100,10 +108,7 @@ public class MobilePhoneServiceImpl implements MobilePhoneService {
         existingPhone.setBrand(mobilePhoneDTO.getBrand());
         existingPhone.setModel(mobilePhoneDTO.getModel());
         existingPhone.setImeiNumber(mobilePhoneDTO.getImeiNumber());
-
-        // 💡 FIXED: Explicitly map the new buying price to ensure cost updates are persisted correctly
         existingPhone.setBuyingPrice(mobilePhoneDTO.getBuyingPrice());
-
         existingPhone.setSellingPrice(mobilePhoneDTO.getSellingPrice());
         existingPhone.setStockQuantity(mobilePhoneDTO.getStockQuantity());
 
@@ -116,11 +121,13 @@ public class MobilePhoneServiceImpl implements MobilePhoneService {
 
     /**
      * Deletes a mobile phone record from the database.
+     * Flushes the 'mobilePhonesCache' entirely to reflect the deletion immediately.
      *
      * @param phoneId The unique identifier of the phone to delete.
      * @return A success message upon successful deletion.
      */
     @Override
+    @CacheEvict(value = "mobilePhonesCache", allEntries = true)
     public String deleteMobilePhone(Long phoneId) {
 
         if (!mobilePhoneRepo.existsById(phoneId)) {
