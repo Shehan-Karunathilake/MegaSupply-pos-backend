@@ -8,6 +8,8 @@ import com.megasupply.pos_backend.repo.AccessoryRepo;
 import com.megasupply.pos_backend.repo.CategoryRepo;
 import com.megasupply.pos_backend.service.AccessoryService;
 import org.modelmapper.ModelMapper;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -21,7 +23,7 @@ import java.util.Random;
 /**
  * Implementation of the Accessory Service for Mega Supply POS.
  * Handles business logic for accessory items, category resolution, automatic smart barcode generation,
- * bulk data importation via CSV files, and financial tracking data integrity.
+ * bulk data importation via CSV files, financial tracking data integrity, and in-memory caching for performance optimization.
  *
  * @author K.A.S.S. Karunathillake (Reg: 123598878)
  */
@@ -33,7 +35,7 @@ public class AccessoryServiceImpl implements AccessoryService {
     private final ModelMapper modelMapper;
 
     /**
-     * Injects required repositories and utilities.
+     * Injects required repositories and mapping utilities.
      */
     public AccessoryServiceImpl(AccessoryRepo accessoryRepo, CategoryRepo categoryRepo, ModelMapper modelMapper) {
         this.accessoryRepo = accessoryRepo;
@@ -41,7 +43,15 @@ public class AccessoryServiceImpl implements AccessoryService {
         this.modelMapper = modelMapper;
     }
 
+    /**
+     * Persists a new accessory record into the database.
+     * Generates a smart barcode if absent and flushes the 'accessoriesCache' entirely to prevent serving stale data.
+     *
+     * @param accessoryDTO The accessory payload to save.
+     * @return A success message containing the generated or provided barcode.
+     */
     @Override
+    @CacheEvict(value = "accessoriesCache", allEntries = true)
     public String saveAccessory(AccessoryDTO accessoryDTO) {
 
         // 1. Resolve the Category from the database to ensure it exists
@@ -66,7 +76,14 @@ public class AccessoryServiceImpl implements AccessoryService {
         return "Accessory Saved Successfully with Barcode: " + accessory.getBarcode();
     }
 
+    /**
+     * Retrieves a list of all registered accessories.
+     * Caches the result in 'accessoriesCache' to significantly reduce database I/O overhead and accelerate API response times.
+     *
+     * @return A list of AccessoryDTOs representing the current accessory inventory.
+     */
     @Override
+    @Cacheable(value = "accessoriesCache")
     public List<AccessoryDTO> getAllAccessories() {
         List<Accessory> accessories = accessoryRepo.findAll();
         List<AccessoryDTO> accessoryDTOList = new ArrayList<>();
@@ -78,7 +95,16 @@ public class AccessoryServiceImpl implements AccessoryService {
         return accessoryDTOList;
     }
 
+    /**
+     * Updates an existing accessory record.
+     * Ensures data integrity by validating categories and flushes the 'accessoriesCache' to maintain global state consistency.
+     *
+     * @param accessoryId The unique identifier of the accessory to update.
+     * @param accessoryDTO The updated payload.
+     * @return A success message upon successful modification.
+     */
     @Override
+    @CacheEvict(value = "accessoriesCache", allEntries = true)
     public String updateAccessory(Long accessoryId, AccessoryDTO accessoryDTO) {
 
         // 1. Fetch the existing accessory
@@ -99,10 +125,7 @@ public class AccessoryServiceImpl implements AccessoryService {
         // 3. Update the remaining fields manually to prevent overwriting critical IDs
         existingAcc.setBrand(accessoryDTO.getBrand());
         existingAcc.setItemName(accessoryDTO.getItemName());
-
-        // 💡 FIXED: Explicitly mapping the updated buying price to ensure cost data persists
         existingAcc.setBuyingPrice(accessoryDTO.getBuyingPrice());
-
         existingAcc.setSellingPrice(accessoryDTO.getSellingPrice());
         existingAcc.setStockQuantity(accessoryDTO.getStockQuantity());
         existingAcc.setCategory(category);
@@ -113,7 +136,15 @@ public class AccessoryServiceImpl implements AccessoryService {
         return "Accessory Updated Successfully!";
     }
 
+    /**
+     * Deletes an accessory record from the database.
+     * Flushes the 'accessoriesCache' to immediately reflect the purged data across the application.
+     *
+     * @param accessoryId The unique identifier of the accessory to delete.
+     * @return A success message upon successful deletion.
+     */
     @Override
+    @CacheEvict(value = "accessoriesCache", allEntries = true)
     public String deleteAccessory(Long accessoryId) {
         if (!accessoryRepo.existsById(accessoryId)) {
             throw new RuntimeException("Accessory not found!");
@@ -123,14 +154,14 @@ public class AccessoryServiceImpl implements AccessoryService {
     }
 
     /**
-     * Reads a CSV file line by line, parses the data into AccessoryDTOs,
-     * and sequentially saves them into the database using the existing robust save logic.
-     * Expected CSV Format: Brand, Item Name, Category ID, Price, Stock
+     * Processes a bulk import of accessory data from a provided CSV file.
+     * Triggers a global cache eviction for 'accessoriesCache' to ensure the massive influx of new records is immediately queryable.
      *
      * @param file The uploaded MultipartFile (CSV) containing accessory data.
      * @return A success message indicating the number of successfully imported records.
      */
     @Override
+    @CacheEvict(value = "accessoriesCache", allEntries = true)
     public String bulkImportAccessories(MultipartFile file) {
         int successfulImports = 0;
 
