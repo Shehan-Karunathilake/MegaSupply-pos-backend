@@ -5,6 +5,7 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.hibernate.envers.Audited;
+import org.hibernate.envers.RelationTargetAuditMode;
 import org.springframework.data.annotation.CreatedBy;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedBy;
@@ -64,7 +65,10 @@ public class MobilePhone {
 
     /**
      * The Many-to-One mapping linking this phone to the 'categories' table.
+     * 💡 NEW: Excluded from Envers auditing to prevent MappingExceptions,
+     * as the Category entity itself is not currently marked for auditing.
      */
+    @Audited(targetAuditMode = RelationTargetAuditMode.NOT_AUDITED)
     @ManyToOne
     @JoinColumn(name = "category_id", nullable = false)
     private Category category;
