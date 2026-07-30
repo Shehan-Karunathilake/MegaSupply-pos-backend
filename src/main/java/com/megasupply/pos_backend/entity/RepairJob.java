@@ -5,12 +5,21 @@ import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.hibernate.envers.Audited;
+import org.springframework.data.annotation.CreatedBy;
+import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.annotation.LastModifiedBy;
+import org.springframework.data.annotation.LastModifiedDate;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+
+import java.time.LocalDateTime;
 
 /**
  * Entity class representing a Mobile Phone Repair Order.
  * Maps to the "repair_jobs" table in the database and holds crucial customer
  * and device information required for servicing and automated notifications.
- * Now integrated with secure UUID tracking for public customer status portals.
+ * Integrated with secure UUID tracking for public customer status portals.
+ * Features JPA Auditing and Hibernate Envers integration for strict historical data tracking.
  *
  * @author K.A.S.S. Karunathillake (Reg: 123598878)
  */
@@ -19,6 +28,8 @@ import lombok.NoArgsConstructor;
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
+@EntityListeners(AuditingEntityListener.class) // Enables automatic population of auditing fields
+@Audited // Instructs Envers to track historical changes and maintain a 'repair_jobs_aud' table
 public class RepairJob {
 
     @Id
@@ -60,5 +71,37 @@ public class RepairJob {
      */
     @Column(name = "tracking_code", unique = true, updatable = false)
     private String trackingCode;
+
+    // ==========================================
+    // AUDITING FIELDS (Automatically managed)
+    // ==========================================
+
+    /**
+     * Captures the username of the entity creator.
+     */
+    @CreatedBy
+    @Column(name = "created_by", updatable = false)
+    private String createdBy;
+
+    /**
+     * Captures the precise timestamp of entity creation.
+     */
+    @CreatedDate
+    @Column(name = "created_date", updatable = false)
+    private LocalDateTime createdDate;
+
+    /**
+     * Captures the username of the last modifier.
+     */
+    @LastModifiedBy
+    @Column(name = "last_modified_by")
+    private String lastModifiedBy;
+
+    /**
+     * Captures the precise timestamp of the last modification.
+     */
+    @LastModifiedDate
+    @Column(name = "last_modified_date")
+    private LocalDateTime lastModifiedDate;
 
 }
