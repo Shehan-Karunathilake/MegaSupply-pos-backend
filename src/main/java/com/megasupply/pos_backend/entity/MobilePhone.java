@@ -4,11 +4,20 @@ import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.hibernate.envers.Audited;
+import org.springframework.data.annotation.CreatedBy;
+import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.annotation.LastModifiedBy;
+import org.springframework.data.annotation.LastModifiedDate;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+
+import java.time.LocalDateTime;
 
 /**
  * Entity class representing a Mobile Phone in the inventory.
  * Maps to the "mobile_phones" table in the relational database.
- * Now includes cost tracking (buying price) to facilitate accurate net profit calculations.
+ * Integrates cost tracking (buying price) to facilitate accurate net profit calculations.
+ * Features JPA Auditing and Hibernate Envers integration for strict historical data tracking.
  *
  * @author K.A.S.S. Karunathillake (Reg: 123598878)
  */
@@ -17,6 +26,8 @@ import lombok.NoArgsConstructor;
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
+@EntityListeners(AuditingEntityListener.class) // Enables automatic population of auditing fields
+@Audited // Instructs Envers to track historical changes and maintain a 'mobile_phones_aud' table
 public class MobilePhone {
 
     @Id
@@ -38,7 +49,7 @@ public class MobilePhone {
     private String imeiNumber;
 
     /**
-     * 💡 NEW: The original cost price of the mobile phone from the supplier.
+     * The original cost price of the mobile phone from the supplier.
      * Crucial for calculating the net profit margin (Selling Price - Buying Price).
      * Set with a default value of 0.0 to prevent application crashes with existing legacy data.
      */
@@ -52,11 +63,42 @@ public class MobilePhone {
     private int stockQuantity;
 
     /**
-     * 💡 THE MAGIC LINK: Many Phones belong to One Category.
-     * This creates a foreign key linking this phone to the 'categories' table.
+     * The Many-to-One mapping linking this phone to the 'categories' table.
      */
     @ManyToOne
     @JoinColumn(name = "category_id", nullable = false)
     private Category category;
+
+    // ==========================================
+    // AUDITING FIELDS (Automatically managed)
+    // ==========================================
+
+    /**
+     * Captures the username of the entity creator.
+     */
+    @CreatedBy
+    @Column(name = "created_by", updatable = false)
+    private String createdBy;
+
+    /**
+     * Captures the precise timestamp of entity creation.
+     */
+    @CreatedDate
+    @Column(name = "created_date", updatable = false)
+    private LocalDateTime createdDate;
+
+    /**
+     * Captures the username of the last modifier.
+     */
+    @LastModifiedBy
+    @Column(name = "last_modified_by")
+    private String lastModifiedBy;
+
+    /**
+     * Captures the precise timestamp of the last modification.
+     */
+    @LastModifiedDate
+    @Column(name = "last_modified_date")
+    private LocalDateTime lastModifiedDate;
 
 }
