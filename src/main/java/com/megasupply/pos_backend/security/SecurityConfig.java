@@ -16,6 +16,8 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 
 import java.util.Arrays;
 
@@ -50,31 +52,24 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
-                // 1. Enable CORS using the customizer (Must be defined before authorization rules)
                 .cors(Customizer.withDefaults())
-
-                // 2. Disable CSRF protection as we are using stateless JWTs, not session cookies
                 .csrf(csrf -> csrf.disable())
-
-                // 3. Define endpoint access rules
                 .authorizeHttpRequests(auth -> auth
-                        // Allow unauthenticated access to the authentication endpoints (login/register)
-                        .requestMatchers("/api/v1/auth/**").permitAll()
-
-                        // 💡 NEW: Allow unauthenticated access to the public APIs (e.g., Customer Repair Tracking)
+                        // Public: only login and token refresh
+                        .requestMatchers("/api/v1/auth/login", "/api/v1/auth/refresh-token").permitAll()
                         .requestMatchers("/api/v1/public/**").permitAll()
-
-                        // Allow unauthenticated access to Swagger UI for API documentation
                         .requestMatchers("/swagger-ui/**", "/v3/api-docs/**").permitAll()
 
-                        // All other requests must be authenticated via JWT
+                        // Admin only: creating users and processing refunds
+                        .requestMatchers("/api/v1/auth/register", "/api/v1/user/**", "/api/v1/returns/**").hasRole("ADMIN")
+
+                        // Everything else needs a valid login
                         .anyRequest().authenticated()
                 )
-
-                // 4. Configure session management to be strictly stateless (no HTTP sessions)
+                // Missing/expired token -> 401 (so the Angular interceptor can refresh it)
+                .exceptionHandling(ex -> ex
+                        .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
                 .sessionManagement(sess -> sess.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-
-                // 5. Inject our custom JWT filter BEFORE the standard Spring Security password filter
                 .addFilterBefore(jwtRequestFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
