@@ -5,6 +5,7 @@ import com.megasupply.pos_backend.repo.RepairJobRepo;
 import com.megasupply.pos_backend.util.StandardResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import com.megasupply.pos_backend.dto.PublicRepairDTO;
 import org.springframework.web.bind.annotation.*;
 
 /**
@@ -51,9 +52,16 @@ public class PublicRepairController {
             );
         }
 
-        // Success: Return the repair job details securely to the frontend tracking portal
+        PublicRepairDTO publicView = new PublicRepairDTO(
+                job.getRepairId(),
+                job.getCustomerName(),
+                job.getDeviceModel(),
+                job.getIssueDescription(),
+                job.getStatus()
+        );
+
         return new ResponseEntity<>(
-                new StandardResponse(200, "Repair job details retrieved securely.", job),
+                new StandardResponse(200, "Repair job details retrieved securely.", publicView),
                 HttpStatus.OK
         );
     }
