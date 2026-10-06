@@ -4,6 +4,7 @@ import lombok.Data;
 
 /**
  * Data Transfer Object for handling incoming return/refund requests from the client.
+ * The refund amount is deliberately NOT part of the request: the server calculates it.
  */
 @Data
 public class ReturnRequestDTO {
@@ -11,6 +12,5 @@ public class ReturnRequestDTO {
     private Long itemId;
     private String itemType;
     private int returnedQuantity;
-    private double refundAmount;
     private String returnReason;
 }
