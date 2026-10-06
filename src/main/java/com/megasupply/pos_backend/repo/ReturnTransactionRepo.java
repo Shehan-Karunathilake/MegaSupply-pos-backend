@@ -4,9 +4,11 @@ import com.megasupply.pos_backend.entity.ReturnTransaction;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
-/**
- * Repository interface for managing ReturnTransaction entities.
- */
+import java.util.List;
+
 @Repository
 public interface ReturnTransactionRepo extends JpaRepository<ReturnTransaction, Long> {
+
+    /** All earlier returns of one item on one order (used to stop over-returning). */
+    List<ReturnTransaction> findByOrderIdAndItemIdAndItemType(Long orderId, Long itemId, String itemType);
 }

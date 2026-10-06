@@ -34,6 +34,21 @@ public class GlobalExceptionHandler {
     }
 
     /**
+     * Handles business-rule violations caused by the client's input (e.g. an invalid return quantity).
+     * Maps to HTTP 400 Bad Request. The human-readable reason is returned in the 'message' field.
+     *
+     * @param ex The intercepted BadRequestException.
+     * @return ResponseEntity with a unified error format.
+     */
+    @ExceptionHandler(BadRequestException.class)
+    public ResponseEntity<StandardResponse> handleBadRequestException(BadRequestException ex) {
+        return new ResponseEntity<>(
+                new StandardResponse(400, ex.getMessage(), null),
+                HttpStatus.BAD_REQUEST
+        );
+    }
+
+    /**
      * Handles specific cases where a requested entity or resource is not found in the database.
      * Maps to HTTP 404 Not Found.
      *
