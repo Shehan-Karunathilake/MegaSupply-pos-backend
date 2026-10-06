@@ -7,6 +7,7 @@ import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Component;
+import org.springframework.beans.factory.annotation.Value;
 
 import java.security.Key;
 import java.util.Date;
@@ -22,9 +23,41 @@ import java.util.function.Function;
 @Component
 public class JwtUtil {
 
-    // A securely generated 256-bit base64-encoded secret key for signing the JWT.
-    // In a production environment, this should be stored securely in application.properties or environment variables.
-    public static final String SECRET = "5367566B59703373367639792F423F4528482B4D6251655468576D5A71347437";
+    // Claim that marks what a token may be used for. This stops a long-lived REFRESH token
+    // from being accepted as an ACCESS token (and vice versa).
+    private static final String TOKEN_TYPE_CLAIM = "type";
+    private static final String TYPE_ACCESS = "access";
+    private static final String TYPE_REFRESH = "refresh";
+
+    // The signing key is built once at startup from the app.jwt.secret property (JWT_SECRET env variable).
+    private final Key signKey;
+
+    /**
+     * Reads the Base64 secret from configuration and fails fast if it is missing or too short,
+     * so the application never starts with a weak signing key.
+     */
+    public JwtUtil(@Value("${app.jwt.secret}") String secret) {
+        byte[] keyBytes;
+        try {
+            keyBytes = Decoders.BASE64.decode(secret);
+        } catch (RuntimeException e) {
+            throw new IllegalStateException("JWT_SECRET must be a valid Base64 string.", e);
+        }
+        if (keyBytes.length < 32) {
+            throw new IllegalStateException("JWT_SECRET must decode to at least 32 bytes (256 bits).");
+        }
+        this.signKey = Keys.hmacShaKeyFor(keyBytes);
+    }
+
+    /** @return true only if the token was issued as a short-lived ACCESS token. */
+    public boolean isAccessToken(String token) {
+        return TYPE_ACCESS.equals(extractClaim(token, claims -> claims.get(TOKEN_TYPE_CLAIM, String.class)));
+    }
+
+    /** @return true only if the token was issued as a long-lived REFRESH token. */
+    public boolean isRefreshToken(String token) {
+        return TYPE_REFRESH.equals(extractClaim(token, claims -> claims.get(TOKEN_TYPE_CLAIM, String.class)));
+    }
 
     /**
      * Extracts the username (subject) from the provided token.
@@ -105,6 +138,7 @@ public class JwtUtil {
      */
     public String generateToken(UserDetails userDetails) {
         Map<String, Object> claims = new HashMap<>();
+        claims.put(TOKEN_TYPE_CLAIM, TYPE_ACCESS);   // new line
         // 1000ms * 60s * 15m = 15 Minutes validity
         return createToken(claims, userDetails.getUsername(), 1000 * 60 * 15);
     }
@@ -118,6 +152,7 @@ public class JwtUtil {
      */
     public String generateRefreshToken(UserDetails userDetails) {
         Map<String, Object> claims = new HashMap<>();
+        claims.put(TOKEN_TYPE_CLAIM, TYPE_REFRESH);   // new line
         // 1000ms * 60s * 60m * 24h * 7d = 7 Days validity
         // Note: 'L' is appended to 1000 to cast the multiplication to a long, preventing integer overflow.
         return createToken(claims, userDetails.getUsername(), 1000L * 60 * 60 * 24 * 7);
@@ -147,7 +182,6 @@ public class JwtUtil {
      * @return The HMAC-SHA cryptographic key.
      */
     private Key getSignKey() {
-        byte[] keyBytes = Decoders.BASE64.decode(SECRET);
-        return Keys.hmacShaKeyFor(keyBytes);
+        return signKey;
     }
 }
