@@ -16,6 +16,7 @@ import com.megasupply.pos_backend.service.OrderService;
 import jakarta.transaction.Transactional;
 import org.modelmapper.ModelMapper;
 import org.springframework.stereotype.Service;
+import org.springframework.cache.annotation.CacheEvict;
 
 import java.util.ArrayList;
 import java.util.Date;
@@ -51,6 +52,7 @@ public class OrderServiceImpl implements OrderService {
     }
 
     @Override
+    @CacheEvict(value = {"mobilePhonesCache", "accessoriesCache"}, allEntries = true)
     @Transactional
     public String placeOrder(OrdersDTO ordersDTO) {
 

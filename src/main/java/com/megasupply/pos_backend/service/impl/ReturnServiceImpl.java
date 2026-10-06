@@ -11,6 +11,7 @@ import com.megasupply.pos_backend.repo.OrdersRepo;
 import com.megasupply.pos_backend.repo.ReturnTransactionRepo;
 import jakarta.transaction.Transactional;
 import org.springframework.stereotype.Service;
+import org.springframework.cache.annotation.CacheEvict;
 
 /**
  * Service implementation handling complex return and refund operations for the Mega Supply POS.
@@ -48,6 +49,8 @@ public class ReturnServiceImpl {
      * @param requestDTO The payload containing return specifics (Order ID, Item Details, Refund Amount).
      * @return A success confirmation message upon successful completion.
      */
+
+    @CacheEvict(value = {"mobilePhonesCache", "accessoriesCache"}, allEntries = true)
     @Transactional
     public String processReturn(ReturnRequestDTO requestDTO) {
 
