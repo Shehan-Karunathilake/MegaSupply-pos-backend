@@ -10,7 +10,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
-
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import java.io.IOException;
 
 /**
@@ -58,14 +58,20 @@ public class JwtRequestFilter extends OncePerRequestFilter {
             }
         }
 
-        // 3. If a username was successfully extracted and the user is not already authenticated
-        if (username != null && SecurityContextHolder.getContext().getAuthentication() == null) {
+        // Only ACCESS tokens may authenticate API calls (a refresh token must never work here)
+        if (username != null && SecurityContextHolder.getContext().getAuthentication() == null
+                && jwtUtil.isAccessToken(jwt)) {
 
-            // Load the user data from the database
-            UserDetails userDetails = this.userDetailsService.loadUserByUsername(username);
+            // Load the user data from the database (the account may have been deleted since the token was issued)
+            UserDetails userDetails = null;
+            try {
+                userDetails = this.userDetailsService.loadUserByUsername(username);
+            } catch (UsernameNotFoundException e) {
+                logger.warn("JWT belongs to a user that no longer exists: " + username);
+            }
 
-            // 4. Validate the token signature and expiration
-            if (jwtUtil.validateToken(jwt, userDetails)) {
+            // 4. Validate the token signature and expiration, and make sure the account is still active
+            if (userDetails != null && userDetails.isEnabled() && jwtUtil.validateToken(jwt, userDetails)) {
 
                 // Create an authentication token using the verified user details
                 UsernamePasswordAuthenticationToken authenticationToken = new UsernamePasswordAuthenticationToken(

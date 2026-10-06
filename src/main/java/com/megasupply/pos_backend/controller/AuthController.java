@@ -146,7 +146,7 @@ public class AuthController {
             // Extract the username (subject) from the provided Refresh Token
             String username = jwtUtil.extractUsername(requestRefreshToken);
 
-            if (username != null) {
+            if (username != null && jwtUtil.isRefreshToken(requestRefreshToken)) {
                 // Load user details from the database
                 UserDetails userDetails = userDetailsService.loadUserByUsername(username);
 
@@ -177,15 +177,15 @@ public class AuthController {
         } catch (Exception e) {
             // Gracefully handle cases where the token is malformed, tampered with, or expired
             return new ResponseEntity<>(
-                    new StandardResponse(403, "Forbidden", "Invalid or Expired Refresh Token! Please login again."),
-                    HttpStatus.FORBIDDEN
+                    new StandardResponse(401, "Unauthorized", "Invalid or Expired Refresh Token! Please login again."),
+                    HttpStatus.UNAUTHORIZED
             );
         }
 
         // Fallback response for any other unexpected authentication failures
         return new ResponseEntity<>(
-                new StandardResponse(403, "Forbidden", "Authentication Failed!"),
-                HttpStatus.FORBIDDEN
+                new StandardResponse(401, "Unauthorized", "Authentication Failed!"),
+                HttpStatus.UNAUTHORIZED
         );
     }
 }

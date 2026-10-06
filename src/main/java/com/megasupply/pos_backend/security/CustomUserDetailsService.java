@@ -36,11 +36,12 @@ public class CustomUserDetailsService implements UserDetailsService {
         // Spring Security strictly requires the "ROLE_" prefix for role-based authorization.
         SimpleGrantedAuthority authority = new SimpleGrantedAuthority("ROLE_" + user.getRole().name());
 
-        // 3. Convert the database User entity into a Spring Security User object, now securely mapped with its specific Role
+        // The 'enabled' flag comes from User.isActive, so a deactivated account can no longer log in
         return new org.springframework.security.core.userdetails.User(
                 user.getUsername(),
                 user.getPassword(),
-                Collections.singletonList(authority) // 💡 FIXED: Passing the user's role securely to the Spring Context
+                user.isActive(), true, true, true,
+                Collections.singletonList(authority)
         );
     }
 }
