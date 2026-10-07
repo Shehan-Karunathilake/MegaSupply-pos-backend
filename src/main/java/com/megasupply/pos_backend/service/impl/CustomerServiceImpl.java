@@ -47,6 +47,12 @@ public class CustomerServiceImpl implements CustomerService {
         // 1. Map the incoming DTO directly to the Customer Entity blueprint
         Customer customer = modelMapper.map(customerDTO, Customer.class);
 
+
+        // Always create a NEW customer with zero points. Without this, a request carrying an existing
+        // customerId would silently overwrite that customer (and reset their loyalty balance).
+        customer.setCustomerId(null);
+        customer.setLoyaltyPoints(0);
+
         // 2. Persist the mapped entity to the database
         customerRepo.save(customer);
 
