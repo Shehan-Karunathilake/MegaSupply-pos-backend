@@ -17,6 +17,8 @@ import jakarta.transaction.Transactional;
 import org.modelmapper.ModelMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.cache.annotation.CacheEvict;
+import com.megasupply.pos_backend.exception.BadRequestException;
+import org.springframework.cache.annotation.CacheEvict;
 
 import java.util.ArrayList;
 import java.util.Date;
@@ -32,6 +34,13 @@ import java.util.List;
  */
 @Service
 public class OrderServiceImpl implements OrderService {
+
+
+    /** Minimum balance (and minimum redemption) required to use loyalty points. */
+    private static final int MIN_REDEEM_POINTS = 100;
+
+    /** Discount value of one loyalty point, in Rs. */
+    private static final double POINT_VALUE_RS = 1.0;
 
     private final OrdersRepo ordersRepo;
     private final OrderDetailsRepo orderDetailsRepo;
@@ -52,12 +61,20 @@ public class OrderServiceImpl implements OrderService {
     }
 
     @Override
-    @CacheEvict(value = {"mobilePhonesCache", "accessoriesCache"}, allEntries = true)
+    @CacheEvict(value = {"mobilePhonesCache", "accessoriesCache"}, allEntries = true) // stock changes -> clear cached lists
     @Transactional
     public String placeOrder(OrdersDTO ordersDTO) {
 
+        // 0. Basic validation of the request
+        if (ordersDTO.getCustomerId() == null) {
+            throw new BadRequestException("Please select a customer for this order.");
+        }
+        if (ordersDTO.getOrderDetails() == null || ordersDTO.getOrderDetails().isEmpty()) {
+            throw new BadRequestException("The cart is empty.");
+        }
+
         // 1. Retrieve the customer entity
-        Customer customer = customerRepo.findById(ordersDTO.getCustomerId())
+        Customer customer = customerRepo.findByIdForUpdate(ordersDTO.getCustomerId()) // row-locked: protects loyalty points
                 .orElseThrow(() -> new RuntimeException("Customer not found with ID: " + ordersDTO.getCustomerId()));
 
         // 2. Initialize a new Orders transaction
@@ -74,6 +91,11 @@ public class OrderServiceImpl implements OrderService {
 
         // 4. Iterate through the cart items to process details and deduct inventory
         for (OrderDetailsDTO itemDTO : ordersDTO.getOrderDetails()) {
+
+            // A zero or negative quantity would ADD stock and produce a negative total
+            if (itemDTO.getOrderQty() <= 0) {
+                throw new BadRequestException("Order quantity must be at least 1.");
+            }
 
             OrderDetails orderDetails = new OrderDetails();
             orderDetails.setOrders(savedOrder);
@@ -144,6 +166,27 @@ public class OrderServiceImpl implements OrderService {
         // Security check: Prevent negative discounts or discounts larger than the gross total
         if (discount < 0 || discount > grossTotalAmount) {
             discount = 0.0;
+        }
+
+        // 5b. 💡 LOYALTY POINT REDEMPTION (verified on the server)
+        // The browser says how many points it wants to use; the server checks the real balance,
+        // makes sure the discount actually covers them, and deducts them from the customer.
+        int pointsToRedeem = ordersDTO.getLoyaltyPointsRedeemed();
+        if (pointsToRedeem < 0) {
+            throw new BadRequestException("Redeemed loyalty points cannot be negative.");
+        }
+        if (pointsToRedeem > 0) {
+            if (pointsToRedeem < MIN_REDEEM_POINTS) {
+                throw new BadRequestException("A minimum of " + MIN_REDEEM_POINTS + " loyalty points is required to redeem.");
+            }
+            if (pointsToRedeem > customer.getLoyaltyPoints()) {
+                throw new BadRequestException("The customer only has " + customer.getLoyaltyPoints() + " loyalty points.");
+            }
+            double pointsValue = pointsToRedeem * POINT_VALUE_RS;
+            if (discount + 0.0001 < pointsValue) {
+                throw new BadRequestException("The discount (Rs. " + discount + ") must cover the redeemed points value (Rs. " + pointsValue + ").");
+            }
+            customer.setLoyaltyPoints(customer.getLoyaltyPoints() - pointsToRedeem);
         }
 
         double finalNetTotal = grossTotalAmount - discount;

@@ -47,6 +47,16 @@ public class OrdersDTO {
      */
     private String paymentMethod;
 
+
+
     /** A collection of individual items (devices/accessories) included in this order. */
     private List<OrderDetailsDTO> orderDetails;
+
+
+    /**
+     * Loyalty points the customer wants to redeem on this order (1 point = Rs. 1 of discount).
+     * The server re-checks the balance and deducts the points; the discount sent in
+     * 'discountAmount' must be at least as large as the redeemed value.
+     */
+    private int loyaltyPointsRedeemed;
 }
