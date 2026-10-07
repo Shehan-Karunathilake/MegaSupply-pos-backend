@@ -12,6 +12,10 @@ import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
+import com.megasupply.pos_backend.exception.BadRequestException;
+import jakarta.transaction.Transactional;
+
+import java.io.IOException;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
@@ -162,70 +166,91 @@ public class AccessoryServiceImpl implements AccessoryService {
      */
     @Override
     @CacheEvict(value = "accessoriesCache", allEntries = true)
+    @Transactional // all-or-nothing: if any line is wrong, NOTHING from this file is saved
     public String bulkImportAccessories(MultipartFile file) {
+
+        if (file == null || file.isEmpty()) {
+            throw new BadRequestException("The uploaded CSV file is empty.");
+        }
+
         int successfulImports = 0;
+        int lineNumber = 0;
 
         // Try-with-resources ensures the BufferedReader is closed automatically to prevent memory leaks
         try (BufferedReader fileReader = new BufferedReader(new InputStreamReader(file.getInputStream(), StandardCharsets.UTF_8))) {
             String line;
-            boolean isFirstLine = true;
 
             // Read the file line by line
             while ((line = fileReader.readLine()) != null) {
+                lineNumber++;
 
-                // Skip the header row
-                if (isFirstLine) {
-                    isFirstLine = false;
-                    continue;
-                }
-
-                // Ignore completely empty lines
-                if (line.trim().isEmpty()) {
+                // Skip the header row (line 1) and completely empty lines
+                if (lineNumber == 1 || line.trim().isEmpty()) {
                     continue;
                 }
 
                 // Split the comma-separated values
                 String[] data = line.split(",");
 
-                // Ensure the line contains exactly 5 data points: [Brand, ItemName, CategoryID, Price, Stock]
-                if (data.length >= 5) {
-                    AccessoryDTO dto = new AccessoryDTO();
+                // Every row needs 6 values: [Brand, ItemName, CategoryID, SellingPrice, Stock, BuyingPrice]
+                if (data.length < 6) {
+                    throw new BadRequestException("Line " + lineNumber
+                            + ": expected 6 columns (Brand, ItemName, CategoryID, SellingPrice, Stock, BuyingPrice) but found "
+                            + data.length + ".");
+                }
 
-                    // Note: We deliberately do not set the barcode.
-                    // The saveAccessory() method will automatically generate a 'SYS-' barcode for these items!
-                    dto.setBrand(data[0].trim());
-                    dto.setItemName(data[1].trim());
+                AccessoryDTO dto = new AccessoryDTO();
+                dto.setBrand(data[0].trim());
+                dto.setItemName(data[1].trim());
 
-                    // Map the Category ID using a CategoryDTO to match the AccessoryDTO structure
-                    CategoryDTO categoryDTO = new CategoryDTO();
+                CategoryDTO categoryDTO = new CategoryDTO();
+                try {
                     categoryDTO.setCategoryId(Long.parseLong(data[2].trim()));
-                    dto.setCategory(categoryDTO);
-
                     dto.setSellingPrice(Double.parseDouble(data[3].trim()));
                     dto.setStockQuantity(Integer.parseInt(data[4].trim()));
-
-                    // Persist utilizing existing logic (which includes category validation & barcode generation)
-                    saveAccessory(dto);
-                    successfulImports++;
+                    dto.setBuyingPrice(Double.parseDouble(data[5].trim()));
+                } catch (NumberFormatException e) {
+                    throw new BadRequestException("Line " + lineNumber
+                            + ": CategoryID, SellingPrice, Stock and BuyingPrice must be valid numbers.");
                 }
+                dto.setCategory(categoryDTO);
+
+                if (dto.getBrand().isEmpty() || dto.getItemName().isEmpty()) {
+                    throw new BadRequestException("Line " + lineNumber + ": Brand and ItemName cannot be empty.");
+                }
+                if (dto.getSellingPrice() < 0 || dto.getBuyingPrice() < 0 || dto.getStockQuantity() < 0) {
+                    throw new BadRequestException("Line " + lineNumber + ": prices and stock cannot be negative.");
+                }
+
+                // Note: the barcode is deliberately left empty, so saveAccessory() generates a unique 'SYS-' barcode.
+                try {
+                    saveAccessory(dto);
+                } catch (RuntimeException e) {
+                    throw new BadRequestException("Line " + lineNumber + ": " + e.getMessage());
+                }
+                successfulImports++;
             }
             return successfulImports + " Accessories successfully imported and processed!";
 
-        } catch (Exception e) {
-            throw new RuntimeException("Failed to process CSV file. Ensure format: Brand, ItemName, CategoryID, Price, Stock. Error: " + e.getMessage());
+        } catch (IOException e) {
+            throw new BadRequestException("Could not read the CSV file: " + e.getMessage());
         }
     }
 
     /**
      * CORE UTILITY: Generates a unique 6-digit system barcode prefixed with 'SYS-'.
      * Example output: SYS-482910
+     * It keeps trying until it finds a barcode that no other accessory is using.
      *
      * @return A uniquely formatted barcode string for items lacking manufacturer barcodes.
      */
     private String generateSystemBarcode() {
         Random random = new Random();
-        // Generates a random number between 100000 and 999999
-        int randomNumber = 100000 + random.nextInt(900000);
-        return "SYS-" + randomNumber;
+        String barcode;
+        do {
+            // Random number between 100000 and 999999
+            barcode = "SYS-" + (100000 + random.nextInt(900000));
+        } while (accessoryRepo.existsByBarcode(barcode));
+        return barcode;
     }
 }
