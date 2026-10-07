@@ -7,6 +7,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize; // 💡 IMPORT THIS for method-level security
 import org.springframework.web.bind.annotation.*;
+import com.megasupply.pos_backend.util.SecurityUtils;
+import java.util.stream.Collectors;
 
 import java.util.List;
 
@@ -60,6 +62,10 @@ public class MobilePhoneController {
     public ResponseEntity<StandardResponse> getAllMobilePhones() {
 
         List<MobilePhoneDTO> mobilePhones = mobilePhoneService.getAllMobilePhones();
+
+        if (!SecurityUtils.isAdmin()) {
+            mobilePhones = mobilePhones.stream().map(MobilePhoneDTO::withoutCost).collect(Collectors.toList()); // cashiers must not see costs/profit
+        }
 
         return new ResponseEntity<>(
                 new StandardResponse(200, "Success", mobilePhones),

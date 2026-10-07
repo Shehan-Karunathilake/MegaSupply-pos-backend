@@ -8,6 +8,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize; // 💡 IMPORT THIS for method-level security
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import com.megasupply.pos_backend.util.SecurityUtils;
+import java.util.stream.Collectors;
 
 import java.util.List;
 
@@ -61,6 +63,10 @@ public class AccessoryController {
     public ResponseEntity<StandardResponse> getAllAccessories() {
 
         List<AccessoryDTO> accessories = accessoryService.getAllAccessories();
+
+        if (!SecurityUtils.isAdmin()) {
+            accessories = accessories.stream().map(AccessoryDTO::withoutCost).collect(Collectors.toList()); // cashiers must not see costs/profit
+        }
 
         return new ResponseEntity<>(
                 new StandardResponse(200, "Success", accessories),

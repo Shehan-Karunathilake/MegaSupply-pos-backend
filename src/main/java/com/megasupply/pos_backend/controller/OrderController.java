@@ -9,6 +9,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize; // 💡 IMPORT THIS
 import org.springframework.web.bind.annotation.*;
+import com.megasupply.pos_backend.util.SecurityUtils;
+import java.util.stream.Collectors;
 
 import java.io.IOException;
 import java.text.DateFormat;
@@ -70,6 +72,10 @@ public class OrderController {
     public ResponseEntity<StandardResponse> getAllOrders() {
 
         List<OrdersDTO> allOrders = orderService.getAllOrders();
+
+        if (!SecurityUtils.isAdmin()) {
+            allOrders = allOrders.stream().map(OrdersDTO::withoutProfit).collect(Collectors.toList()); // cashiers must not see costs/profit
+        }
 
         return new ResponseEntity<>(
                 new StandardResponse(200, "Success", allOrders),
