@@ -18,6 +18,7 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
+import org.springframework.http.HttpMethod;
 
 import java.util.Arrays;
 
@@ -62,6 +63,12 @@ public class SecurityConfig {
 
                         // Admin only: creating users and processing refunds
                         .requestMatchers("/api/v1/auth/register", "/api/v1/user/**", "/api/v1/returns/**").hasRole("ADMIN")
+
+                        // Inventory (phones, accessories, categories) can only be CHANGED by admins.
+                        // Cashiers can still read it, because billing needs the item list.
+                        .requestMatchers(HttpMethod.POST, "/api/v1/mobile-phone/**", "/api/v1/accessory/**", "/api/v1/categories/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/mobile-phone/**", "/api/v1/accessory/**", "/api/v1/categories/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/v1/mobile-phone/**", "/api/v1/accessory/**", "/api/v1/categories/**").hasRole("ADMIN")
 
                         // Everything else needs a valid login
                         .anyRequest().authenticated()

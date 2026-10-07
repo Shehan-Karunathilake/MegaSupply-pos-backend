@@ -31,4 +31,22 @@ public class AccessoryDTO {
 
     // Nested Category DTO to maintain relational data integrity during transfers
     private CategoryDTO category;
+
+
+    /**
+     * Returns a copy of this accessory WITHOUT its buying price (used for cashiers).
+     * It never changes the original object, because the original may be stored in the cache.
+     */
+    public AccessoryDTO withoutCost() {
+        AccessoryDTO copy = new AccessoryDTO();
+        copy.setAccessoryId(accessoryId);
+        copy.setItemName(itemName);
+        copy.setBrand(brand);
+        copy.setBarcode(barcode);
+        copy.setBuyingPrice(0.0);
+        copy.setSellingPrice(sellingPrice);
+        copy.setStockQuantity(stockQuantity);
+        copy.setCategory(category);
+        return copy;
+    }
 }

@@ -34,4 +34,22 @@ public class MobilePhoneDTO {
      * We put the 'CategoryDTO' box inside this box. ModelMapper handles this perfectly.
      */
     private CategoryDTO category;
+
+
+    /**
+     * Returns a copy of this phone WITHOUT its buying price (used for cashiers).
+     * It never changes the original object, because the original may be stored in the cache.
+     */
+    public MobilePhoneDTO withoutCost() {
+        MobilePhoneDTO copy = new MobilePhoneDTO();
+        copy.setPhoneId(phoneId);
+        copy.setBrand(brand);
+        copy.setModel(model);
+        copy.setImeiNumber(imeiNumber);
+        copy.setBuyingPrice(0.0);
+        copy.setSellingPrice(sellingPrice);
+        copy.setStockQuantity(stockQuantity);
+        copy.setCategory(category);
+        return copy;
+    }
 }
