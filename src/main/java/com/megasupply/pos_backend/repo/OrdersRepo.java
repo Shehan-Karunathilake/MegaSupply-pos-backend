@@ -20,4 +20,8 @@ public interface OrdersRepo extends JpaRepository<Orders, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select o from Orders o where o.orderId = :id")
     Optional<Orders> findByIdForUpdate(@Param("id") Long id);
+
+
+    /** Finds an order that was already saved with this browser-generated id (duplicate detection). */
+    Optional<Orders> findByClientOrderId(String clientOrderId);
 }

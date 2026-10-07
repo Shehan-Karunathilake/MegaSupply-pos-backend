@@ -56,6 +56,15 @@ public class Orders { // 'Order' is a reserved keyword in SQL, hence 'Orders'
     @Column(name = "payment_method", length = 50)
     private String paymentMethod;
 
+
+    /**
+     * Unique id created by the browser for every order. If the same order is sent twice
+     * (for example when the offline queue is replayed) the server recognises it and saves it only once.
+     * Nullable so that older orders without an id keep working.
+     */
+    @Column(name = "client_order_id", unique = true, length = 64)
+    private String clientOrderId;
+
     // Many orders can belong to a single customer
     @ManyToOne
     @JoinColumn(name = "customer_id", nullable = false)
