@@ -6,6 +6,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException; // 💡 IMPORT THIS for RBAC error handling
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.dao.DataIntegrityViolationException;
 
 /**
  * Global exception handler that intercepts all exceptions thrown across the application.
@@ -45,6 +46,21 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(
                 new StandardResponse(400, ex.getMessage(), null),
                 HttpStatus.BAD_REQUEST
+        );
+    }
+
+    /**
+     * Handles database uniqueness conflicts (for example a duplicate order id, phone number,
+     * IMEI or barcode). Maps to HTTP 409 Conflict.
+     *
+     * @param ex The intercepted DataIntegrityViolationException.
+     * @return ResponseEntity with a unified error format.
+     */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<StandardResponse> handleDataIntegrityViolation(DataIntegrityViolationException ex) {
+        return new ResponseEntity<>(
+                new StandardResponse(409, "This record conflicts with existing data (for example a duplicate order, phone number, IMEI or barcode).", null),
+                HttpStatus.CONFLICT
         );
     }
 

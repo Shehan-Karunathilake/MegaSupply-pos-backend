@@ -1,35 +1,26 @@
 package com.megasupply.pos_backend.repo;
 
 import com.megasupply.pos_backend.entity.Accessory;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
+import java.util.Optional;
 
-/**
- * Repository interface for managing Accessory data persistence.
- *
- * By extending JpaRepository, this interface automatically inherits standard
- * CRUD (Create, Read, Update, Delete) operations for the Accessory entity
- * from the database without requiring manual SQL implementation.
- *
- * @author K.A.S.S. Karunathillake (Reg: 123598878)
- */
 @Repository
 public interface AccessoryRepo extends JpaRepository<Accessory, Long> {
 
-    /**
-     * Custom derived query method to retrieve accessories with critically low stock.
-     *
-     * Spring Data JPA automatically parses this method name and translates it into a SQL query:
-     * "SELECT * FROM accessories WHERE stock_quantity <= [threshold]"
-     *
-     * This is primarily utilized by the Dashboard and Inventory services to proactively
-     * generate "Low Stock Alerts" when item quantities fall to or below a specified limit.
-     *
-     * @param threshold The maximum stock quantity to filter by (e.g., 5).
-     * @return A list of Accessory entities that meet or fall below the low stock criteria.
-     */
     List<Accessory> findByStockQuantityLessThanEqual(Integer threshold);
 
+    /** Loads an accessory and locks its row until the transaction ends, so two sales cannot take the same last unit. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select a from Accessory a where a.accessoryId = :id")
+    Optional<Accessory> findByIdForUpdate(@Param("id") Long id);
+
+    /** True if an accessory already uses this barcode (used to keep generated barcodes unique). */
+    boolean existsByBarcode(String barcode);
 }
