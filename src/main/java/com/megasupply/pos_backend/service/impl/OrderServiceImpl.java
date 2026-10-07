@@ -18,7 +18,11 @@ import org.modelmapper.ModelMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.cache.annotation.CacheEvict;
 import com.megasupply.pos_backend.exception.BadRequestException;
-import org.springframework.cache.annotation.CacheEvict;
+import com.megasupply.pos_backend.exception.NotFoundException;
+import com.megasupply.pos_backend.util.SecurityUtils;
+import org.springframework.beans.factory.annotation.Value;
+
+import java.util.Optional;
 
 import java.util.ArrayList;
 import java.util.Date;
@@ -41,6 +45,11 @@ public class OrderServiceImpl implements OrderService {
 
     /** Discount value of one loyalty point, in Rs. */
     private static final double POINT_VALUE_RS = 1.0;
+
+
+    /** Largest manual discount (as a % of the bill) a CASHIER may give. Admins are not limited. */
+    @Value("${pos.discount.cashier-max-percent:10}")
+    private double cashierMaxDiscountPercent;
 
     private final OrdersRepo ordersRepo;
     private final OrderDetailsRepo orderDetailsRepo;
@@ -75,12 +84,29 @@ public class OrderServiceImpl implements OrderService {
 
         // 1. Retrieve the customer entity
         Customer customer = customerRepo.findByIdForUpdate(ordersDTO.getCustomerId()) // row-locked: protects loyalty points
-                .orElseThrow(() -> new RuntimeException("Customer not found with ID: " + ordersDTO.getCustomerId()));
+                .orElseThrow(() -> new NotFoundException("Customer not found with ID: " + ordersDTO.getCustomerId()));
+
+        // 1b. 💡 IDEMPOTENCY: if this exact order was already saved, do not save it a second time.
+        // (Checked AFTER the customer row is locked, so two identical requests cannot both get through.)
+        String clientOrderId = ordersDTO.getClientOrderId();
+        if (clientOrderId != null && clientOrderId.isBlank()) {
+            clientOrderId = null;
+        }
+        if (clientOrderId != null) {
+            if (clientOrderId.length() > 64) {
+                throw new BadRequestException("clientOrderId must be 64 characters or fewer.");
+            }
+            Optional<Orders> alreadySaved = ordersRepo.findByClientOrderId(clientOrderId);
+            if (alreadySaved.isPresent()) {
+                return "Order already received. Net Amount: Rs. " + alreadySaved.get().getTotalAmount();
+            }
+        }
 
         // 2. Initialize a new Orders transaction
         Orders order = new Orders();
         order.setOrderDate(new Date());
         order.setCustomer(customer);
+        order.setClientOrderId(clientOrderId);
 
         double grossTotalAmount = 0.0;
         // Variable to accumulate the total base profit from all cart items
@@ -106,11 +132,12 @@ public class OrderServiceImpl implements OrderService {
 
             // Check if the incoming item is a Mobile Phone
             if (itemDTO.getPhoneId() != null) {
-                MobilePhone phone = mobilePhoneRepo.findById(itemDTO.getPhoneId())
-                        .orElseThrow(() -> new RuntimeException("Mobile phone not found with ID: " + itemDTO.getPhoneId()));
+                // Row-locked read: two cashiers cannot sell the same last unit at the same moment
+                MobilePhone phone = mobilePhoneRepo.findByIdForUpdate(itemDTO.getPhoneId())
+                        .orElseThrow(() -> new NotFoundException("Mobile phone not found with ID: " + itemDTO.getPhoneId()));
 
                 if (phone.getStockQuantity() < itemDTO.getOrderQty()) {
-                    throw new RuntimeException("Insufficient stock for model: " + phone.getModel());
+                    throw new BadRequestException("Insufficient stock for model: " + phone.getModel());
                 }
 
                 phone.setStockQuantity(phone.getStockQuantity() - itemDTO.getOrderQty());
@@ -129,11 +156,12 @@ public class OrderServiceImpl implements OrderService {
             }
             // Check if the incoming item is an Accessory
             else if (itemDTO.getAccessoryId() != null) {
-                Accessory accessory = accessoryRepo.findById(itemDTO.getAccessoryId())
-                        .orElseThrow(() -> new RuntimeException("Accessory not found with ID: " + itemDTO.getAccessoryId()));
+                // Row-locked read: two cashiers cannot sell the same last unit at the same moment
+                Accessory accessory = accessoryRepo.findByIdForUpdate(itemDTO.getAccessoryId())
+                        .orElseThrow(() -> new NotFoundException("Accessory not found with ID: " + itemDTO.getAccessoryId()));
 
                 if (accessory.getStockQuantity() < itemDTO.getOrderQty()) {
-                    throw new RuntimeException("Insufficient stock for accessory: " + accessory.getItemName());
+                    throw new BadRequestException("Insufficient stock for accessory: " + accessory.getItemName());
                 }
 
                 accessory.setStockQuantity(accessory.getStockQuantity() - itemDTO.getOrderQty());
@@ -187,6 +215,15 @@ public class OrderServiceImpl implements OrderService {
                 throw new BadRequestException("The discount (Rs. " + discount + ") must cover the redeemed points value (Rs. " + pointsValue + ").");
             }
             customer.setLoyaltyPoints(customer.getLoyaltyPoints() - pointsToRedeem);
+        }
+
+
+        // 5c. 💡 DISCOUNT LIMIT FOR CASHIERS
+        // Loyalty points are something the customer has earned, so only the EXTRA (manual) discount is limited.
+        double manualDiscount = discount - (pointsToRedeem * POINT_VALUE_RS);
+        double maxManualDiscount = grossTotalAmount * cashierMaxDiscountPercent / 100.0;
+        if (!SecurityUtils.isAdmin() && manualDiscount > maxManualDiscount + 0.0001) {
+            throw new BadRequestException("Discounts above " + cashierMaxDiscountPercent + "% of the bill need an administrator.");
         }
 
         double finalNetTotal = grossTotalAmount - discount;
