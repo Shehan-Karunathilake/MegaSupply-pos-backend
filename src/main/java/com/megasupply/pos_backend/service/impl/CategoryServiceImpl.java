@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.List;
+import com.megasupply.pos_backend.exception.NotFoundException;
 
 /**
  * Implementation of the CategoryService interface.
@@ -86,7 +87,7 @@ public class CategoryServiceImpl implements CategoryService {
             categoryRepo.save(existingCategory);
             return "Category Soft Deleted Successfully!";
         } else {
-            throw new RuntimeException("Category not found with ID: " + categoryId);
+            throw new NotFoundException("Category not found with ID: " + categoryId);
         }
     }
 
@@ -109,7 +110,7 @@ public class CategoryServiceImpl implements CategoryService {
             categoryRepo.save(existingCategory);
             return "Category Updated Successfully!";
         } else {
-            throw new RuntimeException("Category not found with ID: " + categoryId);
+            throw new NotFoundException("Category not found with ID: " + categoryId);
         }
     }
 }

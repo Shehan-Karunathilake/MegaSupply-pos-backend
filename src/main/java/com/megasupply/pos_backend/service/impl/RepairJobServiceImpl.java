@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.List;
+import com.megasupply.pos_backend.exception.NotFoundException;
 import java.util.UUID; // 💡 NEW: Required for generating secure tracking codes
 
 /**
@@ -61,7 +62,7 @@ public class RepairJobServiceImpl implements RepairJobService {
     @Override
     public String updateRepairJob(Long repairId, RepairJobDTO repairJobDTO) {
         RepairJob existingJob = repairJobRepo.findById(repairId)
-                .orElseThrow(() -> new RuntimeException("Repair Job not found with ID: " + repairId));
+                .orElseThrow(() -> new NotFoundException("Repair Job not found with ID: " + repairId));
 
         // Capture the old status before updating, to detect if a state transition occurred
         RepairStatus previousStatus = existingJob.getStatus();
@@ -95,7 +96,7 @@ public class RepairJobServiceImpl implements RepairJobService {
     @Override
     public String deleteRepairJob(Long repairId) {
         if (!repairJobRepo.existsById(repairId)) {
-            throw new RuntimeException("Repair Job not found with ID: " + repairId);
+            throw new NotFoundException("Repair Job not found with ID: " + repairId);
         }
         repairJobRepo.deleteById(repairId);
         return "Repair Job Deleted Successfully!";

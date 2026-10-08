@@ -7,6 +7,9 @@ import org.springframework.security.access.AccessDeniedException; // 💡 IMPORT
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /**
  * Global exception handler that intercepts all exceptions thrown across the application.
@@ -80,6 +83,50 @@ public class GlobalExceptionHandler {
     }
 
     /**
+     * Handles requests to a URL that does not exist (for example a mistyped endpoint).
+     * Without this, the global safety net below would wrongly report it as a 500 error.
+     *
+     * @param ex The intercepted NoResourceFoundException.
+     * @return ResponseEntity with HTTP 404.
+     */
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<StandardResponse> handleNoResourceFound(NoResourceFoundException ex) {
+        return new ResponseEntity<>(
+                new StandardResponse(404, "Not Found", "The requested resource does not exist."),
+                HttpStatus.NOT_FOUND
+        );
+    }
+
+    /**
+     * Handles a request body that is missing or is not valid JSON. Maps to HTTP 400.
+     *
+     * @param ex The intercepted HttpMessageNotReadableException.
+     * @return ResponseEntity with HTTP 400.
+     */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<StandardResponse> handleUnreadableBody(HttpMessageNotReadableException ex) {
+        return new ResponseEntity<>(
+                new StandardResponse(400, "The request body is missing or is not valid JSON.", null),
+                HttpStatus.BAD_REQUEST
+        );
+    }
+
+    /**
+     * Handles a value of the wrong type in the URL (for example text where a number is expected).
+     * Maps to HTTP 400.
+     *
+     * @param ex The intercepted MethodArgumentTypeMismatchException.
+     * @return ResponseEntity with HTTP 400.
+     */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<StandardResponse> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
+        return new ResponseEntity<>(
+                new StandardResponse(400, "Invalid value for '" + ex.getName() + "'.", null),
+                HttpStatus.BAD_REQUEST
+        );
+    }
+
+    /**
      * Acts as a global safety net for any unexpected runtime exceptions in the application.
      * Prevents raw stack traces from leaking to the frontend while logging them for internal debugging.
      * Maps to HTTP 500 Internal Server Error.
@@ -94,7 +141,7 @@ public class GlobalExceptionHandler {
         ex.printStackTrace();
 
         return new ResponseEntity<>(
-                new StandardResponse(500, "Internal Server Error", "An unexpected system error occurred: " + ex.getMessage()),
+                new StandardResponse(500, "Internal Server Error", "An unexpected system error occurred. Please try again, or contact support if it keeps happening."),
                 HttpStatus.INTERNAL_SERVER_ERROR
         );
     }
