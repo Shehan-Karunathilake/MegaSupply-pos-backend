@@ -13,6 +13,8 @@ import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.List;
+import com.megasupply.pos_backend.exception.NotFoundException;
+import com.megasupply.pos_backend.exception.BadRequestException;
 
 /**
  * Implementation of the MobilePhoneService.
@@ -51,7 +53,7 @@ public class MobilePhoneServiceImpl implements MobilePhoneService {
 
         // 1. Fetch the managed Category entity from the database to ensure it exists
         Category category = categoryRepo.findById(mobilePhoneDTO.getCategory().getCategoryId())
-                .orElseThrow(() -> new RuntimeException("Invalid Category! Please select a valid category from the system."));
+                .orElseThrow(() -> new BadRequestException("Invalid Category! Please select a valid category from the system."));
 
         // 2. Map the incoming DTO to the MobilePhone entity
         MobilePhone mobilePhone = modelMapper.map(mobilePhoneDTO, MobilePhone.class);
@@ -99,10 +101,10 @@ public class MobilePhoneServiceImpl implements MobilePhoneService {
     public String updateMobilePhone(Long phoneId, MobilePhoneDTO mobilePhoneDTO) {
 
         MobilePhone existingPhone = mobilePhoneRepo.findById(phoneId)
-                .orElseThrow(() -> new RuntimeException("Mobile Phone not found with ID: " + phoneId));
+                .orElseThrow(() -> new NotFoundException("Mobile Phone not found with ID: " + phoneId));
 
         Category category = categoryRepo.findById(mobilePhoneDTO.getCategory().getCategoryId())
-                .orElseThrow(() -> new RuntimeException("Invalid Category! Please select a valid category."));
+                .orElseThrow(() -> new BadRequestException("Invalid Category! Please select a valid category."));
 
         // Update the entity fields with new values from the DTO
         existingPhone.setBrand(mobilePhoneDTO.getBrand());
@@ -131,7 +133,7 @@ public class MobilePhoneServiceImpl implements MobilePhoneService {
     public String deleteMobilePhone(Long phoneId) {
 
         if (!mobilePhoneRepo.existsById(phoneId)) {
-            throw new RuntimeException("Mobile Phone not found with ID: " + phoneId);
+            throw new NotFoundException("Mobile Phone not found with ID: " + phoneId);
         }
 
         mobilePhoneRepo.deleteById(phoneId);

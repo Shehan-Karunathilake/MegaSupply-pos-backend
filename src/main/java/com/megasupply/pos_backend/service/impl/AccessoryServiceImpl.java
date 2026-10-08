@@ -23,6 +23,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+import com.megasupply.pos_backend.exception.NotFoundException;
 
 /**
  * Implementation of the Accessory Service for Mega Supply POS.
@@ -60,7 +61,7 @@ public class AccessoryServiceImpl implements AccessoryService {
 
         // 1. Resolve the Category from the database to ensure it exists
         Category category = categoryRepo.findById(accessoryDTO.getCategory().getCategoryId())
-                .orElseThrow(() -> new RuntimeException("Category not found in the database!"));
+                .orElseThrow(() -> new BadRequestException("Category not found in the database!"));
 
         // 💡 SMART BARCODE GENERATION LOGIC
         // Check if the user left the barcode field empty. If so, generate a unique system barcode.
@@ -113,11 +114,11 @@ public class AccessoryServiceImpl implements AccessoryService {
 
         // 1. Fetch the existing accessory
         Accessory existingAcc = accessoryRepo.findById(accessoryId)
-                .orElseThrow(() -> new RuntimeException("Accessory not found!"));
+                .orElseThrow(() -> new NotFoundException("Accessory not found!"));
 
         // 2. Resolve the Category
         Category category = categoryRepo.findById(accessoryDTO.getCategory().getCategoryId())
-                .orElseThrow(() -> new RuntimeException("Invalid Category!"));
+                .orElseThrow(() -> new BadRequestException("Invalid Category!"));
 
         // 💡 SMART BARCODE GENERATION LOGIC (For updates)
         if (accessoryDTO.getBarcode() == null || accessoryDTO.getBarcode().trim().isEmpty()) {
@@ -151,7 +152,7 @@ public class AccessoryServiceImpl implements AccessoryService {
     @CacheEvict(value = "accessoriesCache", allEntries = true)
     public String deleteAccessory(Long accessoryId) {
         if (!accessoryRepo.existsById(accessoryId)) {
-            throw new RuntimeException("Accessory not found!");
+            throw new NotFoundException("Accessory not found!");
         }
         accessoryRepo.deleteById(accessoryId);
         return "Accessory Deleted Successfully!";
