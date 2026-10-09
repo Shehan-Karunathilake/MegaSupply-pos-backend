@@ -10,6 +10,8 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import java.util.stream.Collectors;
 
 /**
  * Global exception handler that intercepts all exceptions thrown across the application.
@@ -79,6 +81,25 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(
                 new StandardResponse(404, "Not Found", ex.getMessage()),
                 HttpStatus.NOT_FOUND
+        );
+    }
+
+    /**
+     * Handles data that fails the @Valid rules on a DTO (for example an empty name or a bad phone number).
+     * All the problems are joined into one readable message. Maps to HTTP 400.
+     *
+     * @param ex The intercepted MethodArgumentNotValidException.
+     * @return ResponseEntity with HTTP 400 and the validation messages.
+     */
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<StandardResponse> handleValidationErrors(MethodArgumentNotValidException ex) {
+        String problems = ex.getBindingResult().getFieldErrors().stream()
+                .map(error -> error.getDefaultMessage())
+                .collect(Collectors.joining(" "));
+
+        return new ResponseEntity<>(
+                new StandardResponse(400, problems.isBlank() ? "The submitted data is not valid." : problems, null),
+                HttpStatus.BAD_REQUEST
         );
     }
 
