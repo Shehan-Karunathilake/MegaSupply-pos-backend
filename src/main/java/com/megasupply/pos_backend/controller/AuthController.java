@@ -17,6 +17,10 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
+import com.megasupply.pos_backend.security.LoginAttemptService;
+import com.megasupply.pos_backend.exception.BadRequestException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
 
 /**
  * REST Controller handling user authentication, registration, and secure token management.
@@ -34,16 +38,18 @@ public class AuthController {
     private final JwtUtil jwtUtil;
     private final UserRepo userRepo;
     private final PasswordEncoder passwordEncoder;
+    private final LoginAttemptService loginAttemptService;
 
     /**
      * Constructor injection for required security, utility, and repository components.
      */
-    public AuthController(AuthenticationManager authenticationManager, CustomUserDetailsService userDetailsService, JwtUtil jwtUtil, UserRepo userRepo, PasswordEncoder passwordEncoder) {
+    public AuthController(AuthenticationManager authenticationManager, CustomUserDetailsService userDetailsService, JwtUtil jwtUtil, UserRepo userRepo, PasswordEncoder passwordEncoder, LoginAttemptService loginAttemptService) {
         this.authenticationManager = authenticationManager;
         this.userDetailsService = userDetailsService;
         this.jwtUtil = jwtUtil;
         this.userRepo = userRepo;
         this.passwordEncoder = passwordEncoder;
+        this.loginAttemptService = loginAttemptService;
     }
 
     /**
@@ -53,7 +59,7 @@ public class AuthController {
      * @return ResponseEntity with a StandardResponse indicating successful registration.
      */
     @PostMapping("/register")
-    public ResponseEntity<StandardResponse> register(@RequestBody UserRegistrationDTO registrationDTO) {
+    public ResponseEntity<StandardResponse> register(@Valid @RequestBody UserRegistrationDTO registrationDTO) {
 
         // 1. Verify username availability to prevent database constraint violations
         if (userRepo.findByUsername(registrationDTO.getUsername()).isPresent()) {
@@ -69,7 +75,11 @@ public class AuthController {
         newUser.setUsername(registrationDTO.getUsername());
 
         // Safely parse the string role to the Role Enum (e.g., "admin" -> Role.ADMIN)
-        newUser.setRole(Role.valueOf(registrationDTO.getRole().toUpperCase()));
+        try {
+            newUser.setRole(Role.valueOf(registrationDTO.getRole().trim().toUpperCase()));
+        } catch (IllegalArgumentException e) {
+            throw new BadRequestException("Role must be ADMIN or CASHIER.");
+        }
         newUser.setActive(true);
 
         // 3. Cryptographically hash the plain text password BEFORE persisting to the database
@@ -93,18 +103,31 @@ public class AuthController {
      * @return ResponseEntity containing the AuthResponseDTO with tokens and the assigned Role.
      */
     @PostMapping("/login")
-    public ResponseEntity<StandardResponse> login(@RequestBody AuthRequestDTO authRequest) {
+    public ResponseEntity<StandardResponse> login(@RequestBody AuthRequestDTO authRequest, HttpServletRequest httpRequest) {
+        // 0. 💡 Brute-force protection: refuse the attempt while this username + computer is locked out
+        String attemptKey = loginAttemptService.keyFor(authRequest.getUsername(), httpRequest.getRemoteAddr());
+        if (loginAttemptService.isBlocked(attemptKey)) {
+            return new ResponseEntity<>(
+                    new StandardResponse(429, "Too Many Requests", "Too many failed login attempts. Please try again in 15 minutes."),
+                    HttpStatus.TOO_MANY_REQUESTS
+            );
+        }
+
         try {
             // 1. Authenticate the user credentials via Spring Security's AuthenticationManager
             authenticationManager.authenticate(
                     new UsernamePasswordAuthenticationToken(authRequest.getUsername(), authRequest.getPassword())
             );
         } catch (Exception e) {
+            loginAttemptService.recordFailure(attemptKey); // count the wrong password
             return new ResponseEntity<>(
                     new StandardResponse(401, "Unauthorized", "Invalid username or password!"),
                     HttpStatus.UNAUTHORIZED
             );
         }
+
+        // Correct password: forget earlier failed attempts
+        loginAttemptService.recordSuccess(attemptKey);
 
         // 2. Load the authenticated user's details required for JWT payload generation
         final UserDetails userDetails = userDetailsService.loadUserByUsername(authRequest.getUsername());
