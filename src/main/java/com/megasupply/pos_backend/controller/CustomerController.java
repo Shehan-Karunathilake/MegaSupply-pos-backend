@@ -8,6 +8,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import jakarta.validation.Valid;
 
 /**
  * REST Controller responsible for handling all HTTP requests related to Customer operations.
@@ -44,7 +45,7 @@ public class CustomerController {
      * @return A standardized HTTP 201 (CREATED) response containing a success message.
      */
     @PostMapping("/save")
-    public ResponseEntity<StandardResponse> saveCustomer(@RequestBody CustomerDTO customerDTO) {
+    public ResponseEntity<StandardResponse> saveCustomer(@Valid @RequestBody CustomerDTO customerDTO) {
         String message = customerService.saveCustomer(customerDTO);
 
         return new ResponseEntity<>(
