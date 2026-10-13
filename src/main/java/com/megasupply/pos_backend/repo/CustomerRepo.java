@@ -20,4 +20,7 @@ public interface CustomerRepo extends JpaRepository<Customer, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from Customer c where c.customerId = :id")
     Optional<Customer> findByIdForUpdate(@Param("id") Long id);
+
+    /** True if a DIFFERENT customer already uses this phone number (used when editing a customer). */
+    boolean existsByPhoneNumberAndCustomerIdNot(String phoneNumber, Long customerId);
 }

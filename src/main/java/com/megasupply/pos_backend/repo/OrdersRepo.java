@@ -24,4 +24,7 @@ public interface OrdersRepo extends JpaRepository<Orders, Long> {
 
     /** Finds an order that was already saved with this browser-generated id (duplicate detection). */
     Optional<Orders> findByClientOrderId(String clientOrderId);
+
+    /** True if this customer has at least one order (such a customer must not be deleted). */
+    boolean existsByCustomer_CustomerId(Long customerId);
 }
