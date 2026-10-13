@@ -27,6 +27,7 @@ import java.util.Optional;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * Implementation of the OrderService.
@@ -37,6 +38,7 @@ import java.util.List;
  * @author K.A.S.S. Karunathillake (Reg: 123598878)
  */
 @Service
+@Slf4j
 public class OrderServiceImpl implements OrderService {
 
 
@@ -251,6 +253,11 @@ public class OrderServiceImpl implements OrderService {
         // Update the customer's total loyalty point balance and persist to the database.
         customer.setLoyaltyPoints(customer.getLoyaltyPoints() + earnedPoints);
         customerRepo.save(customer);
+
+        // Audit trail: who sold what to whom
+        log.info("Order #{} placed by '{}' for customer #{}: net Rs. {} (discount Rs. {}, {} loyalty points redeemed)",
+                savedOrder.getOrderId(), SecurityUtils.currentUsername(), customer.getCustomerId(),
+                finalNetTotal, discount, pointsToRedeem);
 
         return "Order placed successfully. Net Amount: Rs. " + finalNetTotal;
     }

@@ -21,6 +21,7 @@ import com.megasupply.pos_backend.security.LoginAttemptService;
 import com.megasupply.pos_backend.exception.BadRequestException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * REST Controller handling user authentication, registration, and secure token management.
@@ -28,6 +29,7 @@ import jakarta.validation.Valid;
  * Role-Based Access Control (RBAC) data to the client frontend.
  * * @author K.A.S.S. Karunathillake (Reg: 123598878)
  */
+@Slf4j
 @RestController
 @RequestMapping("api/v1/auth")
 @CrossOrigin
@@ -107,6 +109,7 @@ public class AuthController {
         // 0. 💡 Brute-force protection: refuse the attempt while this username + computer is locked out
         String attemptKey = loginAttemptService.keyFor(authRequest.getUsername(), httpRequest.getRemoteAddr());
         if (loginAttemptService.isBlocked(attemptKey)) {
+            log.warn("Login refused (locked out) for user '{}' from {}", safe(authRequest.getUsername()), httpRequest.getRemoteAddr());
             return new ResponseEntity<>(
                     new StandardResponse(429, "Too Many Requests", "Too many failed login attempts. Please try again in 15 minutes."),
                     HttpStatus.TOO_MANY_REQUESTS
@@ -120,6 +123,7 @@ public class AuthController {
             );
         } catch (Exception e) {
             loginAttemptService.recordFailure(attemptKey); // count the wrong password
+            log.warn("Login failed for user '{}' from {}", safe(authRequest.getUsername()), httpRequest.getRemoteAddr());
             return new ResponseEntity<>(
                     new StandardResponse(401, "Unauthorized", "Invalid username or password!"),
                     HttpStatus.UNAUTHORIZED
@@ -128,6 +132,7 @@ public class AuthController {
 
         // Correct password: forget earlier failed attempts
         loginAttemptService.recordSuccess(attemptKey);
+        log.info("Login successful for user '{}' from {}", safe(authRequest.getUsername()), httpRequest.getRemoteAddr());
 
         // 2. Load the authenticated user's details required for JWT payload generation
         final UserDetails userDetails = userDetailsService.loadUserByUsername(authRequest.getUsername());
@@ -210,5 +215,15 @@ public class AuthController {
                 new StandardResponse(401, "Unauthorized", "Authentication Failed!"),
                 HttpStatus.UNAUTHORIZED
         );
+    }
+
+    /**
+     * Makes a user-typed value safe to write into the log file: removes line breaks (so nobody can fake
+     * extra log lines) and cuts very long text.
+     */
+    private static String safe(String value) {
+        if (value == null) return "";
+        String cleaned = value.replaceAll("[\\r\\n\\t]", "_");
+        return cleaned.length() > 50 ? cleaned.substring(0, 50) : cleaned;
     }
 }

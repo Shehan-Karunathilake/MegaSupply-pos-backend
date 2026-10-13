@@ -17,6 +17,8 @@ import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import lombok.extern.slf4j.Slf4j;
+import com.megasupply.pos_backend.util.SecurityUtils;
 
 /**
  * Service implementation handling complex return and refund operations for the Mega Supply POS.
@@ -26,6 +28,7 @@ import java.util.List;
  * @author K.A.S.S. Karunathillake (Reg: 123598878)
  */
 @Service
+@Slf4j
 public class ReturnServiceImpl {
 
     private final ReturnTransactionRepo returnRepo;
@@ -155,6 +158,10 @@ public class ReturnServiceImpl {
         returnTx.setRefundAmount(refundAmount);
         returnTx.setReturnReason(requestDTO.getReturnReason());
         returnRepo.save(returnTx);
+
+        // Audit trail: refunds are money going OUT, so they are always logged
+        log.info("Return processed by '{}': order #{}, {} x {} #{}, refund Rs. {}",
+                SecurityUtils.currentUsername(), existingOrder.getOrderId(), quantity, itemType, itemId, refundAmount);
 
         return "Return processed successfully. Refund amount: Rs. " + String.format("%.2f", refundAmount)
                 + ". Inventory replenished and financial ledgers updated.";
