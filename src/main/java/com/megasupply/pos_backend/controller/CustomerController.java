@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import jakarta.validation.Valid;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 /**
  * REST Controller responsible for handling all HTTP requests related to Customer operations.
@@ -68,6 +69,35 @@ public class CustomerController {
 
         return new ResponseEntity<>(
                 new StandardResponse(200, "Success", customers),
+                HttpStatus.OK
+        );
+    }
+
+
+    /**
+     * Updates a customer's contact details (loyalty points are never changed here).
+     * Mapped to PUT /api/v1/customer/update/{customerId}. Open to every logged-in user.
+     */
+    @PutMapping("/update/{customerId}")
+    public ResponseEntity<StandardResponse> updateCustomer(@PathVariable Long customerId,
+                                                           @Valid @RequestBody CustomerDTO customerDTO) {
+        String message = customerService.updateCustomer(customerId, customerDTO);
+        return new ResponseEntity<>(
+                new StandardResponse(200, "Success", message),
+                HttpStatus.OK
+        );
+    }
+
+    /**
+     * Deletes a customer who has no orders. Administrators only.
+     * Mapped to DELETE /api/v1/customer/delete/{customerId}
+     */
+    @DeleteMapping("/delete/{customerId}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<StandardResponse> deleteCustomer(@PathVariable Long customerId) {
+        String message = customerService.deleteCustomer(customerId);
+        return new ResponseEntity<>(
+                new StandardResponse(200, "Success", message),
                 HttpStatus.OK
         );
     }
