@@ -9,6 +9,8 @@ import com.megasupply.pos_backend.repo.MobilePhoneRepo;
 import jakarta.transaction.Transactional;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
+import lombok.extern.slf4j.Slf4j;
+import com.megasupply.pos_backend.util.SecurityUtils;
 
 /**
  * Lets ANY logged-in user (cashiers included) record that new stock has arrived.
@@ -16,6 +18,7 @@ import org.springframework.stereotype.Service;
  * Every change is recorded by the audit (Envers) history of the item.
  */
 @Service
+@Slf4j
 public class StockService {
 
     /** Largest number of units that can be received in one step. Guards against typing mistakes. */
@@ -48,6 +51,9 @@ public class StockService {
         phone.setStockQuantity(phone.getStockQuantity() + quantity);
         mobilePhoneRepo.save(phone);
 
+        log.info("Stock received by '{}': phone #{} +{} units (now {})",
+                SecurityUtils.currentUsername(), phoneId, quantity, phone.getStockQuantity());
+
         return "Stock updated. " + phone.getBrand() + " " + phone.getModel()
                 + " now has " + phone.getStockQuantity() + " units.";
     }
@@ -69,6 +75,9 @@ public class StockService {
 
         accessory.setStockQuantity(accessory.getStockQuantity() + quantity);
         accessoryRepo.save(accessory);
+
+        log.info("Stock received by '{}': accessory #{} +{} units (now {})",
+                SecurityUtils.currentUsername(), accessoryId, quantity, accessory.getStockQuantity());
 
         return "Stock updated. " + accessory.getItemName()
                 + " now has " + accessory.getStockQuantity() + " units.";
