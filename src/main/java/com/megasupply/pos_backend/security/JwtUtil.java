@@ -14,6 +14,7 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Function;
+import java.util.UUID;
 
 /**
  * Utility class responsible for generating, extracting, and validating JSON Web Tokens (JWT).
@@ -57,6 +58,14 @@ public class JwtUtil {
     /** @return true only if the token was issued as a long-lived REFRESH token. */
     public boolean isRefreshToken(String token) {
         return TYPE_REFRESH.equals(extractClaim(token, claims -> claims.get(TOKEN_TYPE_CLAIM, String.class)));
+    }
+
+    /**
+     * @return the unique id (jti) of a token, or null when it has none
+     *         (access tokens, and refresh tokens issued before logout support existed).
+     */
+    public String extractTokenId(String token) {
+        return extractClaim(token, Claims::getId);
     }
 
     /**
@@ -153,6 +162,7 @@ public class JwtUtil {
     public String generateRefreshToken(UserDetails userDetails) {
         Map<String, Object> claims = new HashMap<>();
         claims.put(TOKEN_TYPE_CLAIM, TYPE_REFRESH);   // new line
+        claims.put("jti", UUID.randomUUID().toString()); // unique id, so this one token can be revoked at logout
         // 1000ms * 60s * 60m * 24h * 7d = 7 Days validity
         // Note: 'L' is appended to 1000 to cast the multiplication to a long, preventing integer overflow.
         return createToken(claims, userDetails.getUsername(), 1000L * 60 * 60 * 24 * 7);
