@@ -22,6 +22,7 @@ import com.megasupply.pos_backend.exception.BadRequestException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
+import com.megasupply.pos_backend.security.TokenRevocationService;
 
 /**
  * REST Controller handling user authentication, registration, and secure token management.
@@ -41,17 +42,19 @@ public class AuthController {
     private final UserRepo userRepo;
     private final PasswordEncoder passwordEncoder;
     private final LoginAttemptService loginAttemptService;
+    private final TokenRevocationService tokenRevocationService;
 
     /**
      * Constructor injection for required security, utility, and repository components.
      */
-    public AuthController(AuthenticationManager authenticationManager, CustomUserDetailsService userDetailsService, JwtUtil jwtUtil, UserRepo userRepo, PasswordEncoder passwordEncoder, LoginAttemptService loginAttemptService) {
+    public AuthController(AuthenticationManager authenticationManager, CustomUserDetailsService userDetailsService, JwtUtil jwtUtil, UserRepo userRepo, PasswordEncoder passwordEncoder, LoginAttemptService loginAttemptService, TokenRevocationService tokenRevocationService) {
         this.authenticationManager = authenticationManager;
         this.userDetailsService = userDetailsService;
         this.jwtUtil = jwtUtil;
         this.userRepo = userRepo;
         this.passwordEncoder = passwordEncoder;
         this.loginAttemptService = loginAttemptService;
+        this.tokenRevocationService = tokenRevocationService;
     }
 
     /**
@@ -175,11 +178,22 @@ public class AuthController {
             String username = jwtUtil.extractUsername(requestRefreshToken);
 
             if (username != null && jwtUtil.isRefreshToken(requestRefreshToken)) {
+                // 💡 A refresh token without an id (issued before logout support) or one that was cancelled
+                // at logout is refused. The user simply has to log in again.
+                String tokenId = jwtUtil.extractTokenId(requestRefreshToken);
+                if (tokenId == null || tokenRevocationService.isRevoked(tokenId)) {
+                    return new ResponseEntity<>(
+                            new StandardResponse(401, "Unauthorized", "Invalid or Expired Refresh Token! Please login again."),
+                            HttpStatus.UNAUTHORIZED
+                    );
+                }
+
                 // Load user details from the database
                 UserDetails userDetails = userDetailsService.loadUserByUsername(username);
 
                 // Validate the token's cryptographic signature and expiration timeline
-                if (jwtUtil.validateToken(requestRefreshToken, userDetails)) {
+                // 💡 A deactivated account can no longer refresh its session
+                if (userDetails.isEnabled() && jwtUtil.validateToken(requestRefreshToken, userDetails)) {
 
                     // Generate a brand new short-lived Access Token
                     String newAccessToken = jwtUtil.generateToken(userDetails);
@@ -225,5 +239,34 @@ public class AuthController {
         if (value == null) return "";
         String cleaned = value.replaceAll("[\\r\\n\\t]", "_");
         return cleaned.length() > 50 ? cleaned.substring(0, 50) : cleaned;
+    }
+
+    /**
+     * Logs the user out on the SERVER: the refresh token is added to the revoked list, so it can never
+     * be used to get a new access token again.
+     * Mapped to POST /api/v1/auth/logout. It is public because the access token may already have expired;
+     * only someone who holds the refresh token can cancel it.
+     * (The short-lived access token still works until it expires, at most 15 minutes.)
+     */
+    @PostMapping("/logout")
+    public ResponseEntity<StandardResponse> logout(@RequestBody RefreshTokenRequestDTO requestDTO) {
+        String refreshToken = requestDTO.getRefreshToken();
+
+        try {
+            if (refreshToken != null && jwtUtil.isRefreshToken(refreshToken)) {
+                tokenRevocationService.revoke(
+                        jwtUtil.extractTokenId(refreshToken),
+                        jwtUtil.extractExpiration(refreshToken)
+                );
+                log.info("User '{}' logged out", safe(jwtUtil.extractUsername(refreshToken)));
+            }
+        } catch (Exception e) {
+            // A token that is already expired or invalid cannot be used anyway, so there is nothing to cancel
+        }
+
+        return new ResponseEntity<>(
+                new StandardResponse(200, "Success", "Logged out successfully."),
+                HttpStatus.OK
+        );
     }
 }
