@@ -19,6 +19,7 @@ import org.springframework.stereotype.Service;
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
 import com.megasupply.pos_backend.util.SecurityUtils;
+import com.megasupply.pos_backend.dto.ReturnHistoryDTO;
 
 /**
  * Service implementation handling complex return and refund operations for the Mega Supply POS.
@@ -170,5 +171,19 @@ public class ReturnServiceImpl {
     /** Rounds a money value to 2 decimal places. */
     private double round2(double value) {
         return Math.round(value * 100.0) / 100.0;
+    }
+
+    /**
+     * Returns the 500 most recent returns, newest first. Used by the administrator's return history screen.
+     *
+     * @return The return history lines.
+     */
+    public List<ReturnHistoryDTO> getReturnHistory() {
+        return returnRepo.findTop500ByOrderByReturnDateDesc().stream()
+                .map(r -> new ReturnHistoryDTO(
+                        r.getReturnId(), r.getOrderId(), r.getItemId(), r.getItemType(),
+                        r.getReturnedQuantity(), r.getRefundAmount(), r.getReturnReason(),
+                        r.getProcessedBy(), r.getReturnDate()))
+                .toList();
     }
 }
