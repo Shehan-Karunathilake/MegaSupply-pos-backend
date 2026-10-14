@@ -7,6 +7,9 @@ import org.springframework.security.core.userdetails.UserDetails;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -62,5 +65,15 @@ class JwtUtilTest {
     @Test
     void secretThatIsNotBase64IsRejected() {
         assertThrows(IllegalStateException.class, () -> new JwtUtil("***not base64***"));
+    }
+
+    @Test
+    void refreshTokensHaveUniqueIdsButAccessTokensHaveNone() {
+        String refreshOne = jwtUtil.generateRefreshToken(admin);
+        String refreshTwo = jwtUtil.generateRefreshToken(admin);
+
+        assertNotNull(jwtUtil.extractTokenId(refreshOne));
+        assertNotEquals(jwtUtil.extractTokenId(refreshOne), jwtUtil.extractTokenId(refreshTwo));
+        assertNull(jwtUtil.extractTokenId(jwtUtil.generateToken(admin)));
     }
 }
