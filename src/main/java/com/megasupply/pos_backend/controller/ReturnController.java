@@ -44,4 +44,18 @@ public class ReturnController {
                 HttpStatus.OK
         );
     }
+
+
+    /**
+     * Lists the most recent returns (newest first). Administrators only, because /api/v1/returns/**
+     * is locked to the ADMIN role in SecurityConfig.
+     * Mapped to GET /api/v1/returns/history
+     */
+    @GetMapping("/history")
+    public ResponseEntity<StandardResponse> getReturnHistory() {
+        return new ResponseEntity<>(
+                new StandardResponse(200, "Success", returnService.getReturnHistory()),
+                HttpStatus.OK
+        );
+    }
 }
