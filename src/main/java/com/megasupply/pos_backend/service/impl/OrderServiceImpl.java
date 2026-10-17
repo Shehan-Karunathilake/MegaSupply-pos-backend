@@ -28,6 +28,10 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
+import org.springframework.data.domain.PageRequest;
 
 /**
  * Implementation of the OrderService.
@@ -44,6 +48,12 @@ public class OrderServiceImpl implements OrderService {
 
     /** Minimum balance (and minimum redemption) required to use loyalty points. */
     private static final int MIN_REDEEM_POINTS = 100;
+
+    /** The longest date range that can be requested at once. */
+    private static final int MAX_RANGE_DAYS = 366;
+
+    /** The most orders returned for one date range. */
+    private static final int MAX_ROWS = 5000;
 
     /** Discount value of one loyalty point, in Rs. */
     private static final double POINT_VALUE_RS = 1.0;
@@ -271,5 +281,34 @@ public class OrderServiceImpl implements OrderService {
             ordersDTOList.add(modelMapper.map(order, OrdersDTO.class));
         }
         return ordersDTOList;
+    }
+
+    /**
+     * Returns only the orders placed between two dates, newest first.
+     * The dates are read in the server's time zone (the same clock the orders were stamped with).
+     *
+     * @param from The first day (included).
+     * @param to   The last day (included).
+     * @return At most 5,000 orders in that range.
+     */
+    @Override
+    public List<OrdersDTO> getOrdersBetween(LocalDate from, LocalDate to) {
+        if (from == null || to == null) {
+            throw new BadRequestException("Both the 'from' and the 'to' date are required.");
+        }
+        if (to.isBefore(from)) {
+            throw new BadRequestException("The 'from' date cannot be after the 'to' date.");
+        }
+        if (ChronoUnit.DAYS.between(from, to) > MAX_RANGE_DAYS) {
+            throw new BadRequestException("The date range cannot be longer than " + MAX_RANGE_DAYS + " days.");
+        }
+
+        ZoneId zone = ZoneId.systemDefault();
+        Date start = Date.from(from.atStartOfDay(zone).toInstant());
+        Date end = Date.from(to.plusDays(1).atStartOfDay(zone).toInstant()); // the end is NOT included
+
+        return ordersRepo.findInDateRange(start, end, PageRequest.of(0, MAX_ROWS)).stream()
+                .map(order -> modelMapper.map(order, OrdersDTO.class))
+                .toList();
     }
 }

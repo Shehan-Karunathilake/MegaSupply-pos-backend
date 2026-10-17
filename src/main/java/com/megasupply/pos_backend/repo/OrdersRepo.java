@@ -9,6 +9,9 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.Optional;
+import java.util.Date;
+import java.util.List;
+import org.springframework.data.domain.Pageable;
 
 @Repository
 public interface OrdersRepo extends JpaRepository<Orders, Long> {
@@ -27,4 +30,11 @@ public interface OrdersRepo extends JpaRepository<Orders, Long> {
 
     /** True if this customer has at least one order (such a customer must not be deleted). */
     boolean existsByCustomer_CustomerId(Long customerId);
+
+    /**
+     * Orders placed from {@code start} (included) up to {@code end} (NOT included), newest first.
+     * The Pageable limits how many rows are returned, so a huge range can never overload the server.
+     */
+    @Query("select o from Orders o where o.orderDate >= :start and o.orderDate < :end order by o.orderDate desc")
+    List<Orders> findInDateRange(@Param("start") Date start, @Param("end") Date end, Pageable pageable);
 }
