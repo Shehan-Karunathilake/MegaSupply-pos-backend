@@ -17,6 +17,8 @@ import java.text.DateFormat;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.List;
+import java.time.LocalDate;
+import org.springframework.format.annotation.DateTimeFormat;
 
 /**
  * REST Controller for managing Billing and Order operations.
@@ -109,5 +111,27 @@ public class OrderController {
 
         // 4. Delegate the document construction and streaming to the PdfReportService
         pdfReportService.exportSalesAndProfitReport(response, orders);
+    }
+
+
+    /**
+     * Orders placed between two dates (both included), newest first. Cashiers get the orders without profit.
+     * Mapped to GET /api/v1/order/search?from=2026-10-01&to=2026-10-31
+     */
+    @GetMapping("/search")
+    public ResponseEntity<StandardResponse> searchOrders(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+
+        List<OrdersDTO> orders = orderService.getOrdersBetween(from, to);
+
+        if (!SecurityUtils.isAdmin()) {
+            orders = orders.stream().map(OrdersDTO::withoutProfit).collect(Collectors.toList()); // cashiers must not see costs/profit
+        }
+
+        return new ResponseEntity<>(
+                new StandardResponse(200, "Success", orders),
+                HttpStatus.OK
+        );
     }
 }

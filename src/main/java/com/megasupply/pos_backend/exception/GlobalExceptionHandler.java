@@ -12,6 +12,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import java.util.stream.Collectors;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 
 /**
  * Global exception handler that intercepts all exceptions thrown across the application.
@@ -99,6 +100,21 @@ public class GlobalExceptionHandler {
 
         return new ResponseEntity<>(
                 new StandardResponse(400, problems.isBlank() ? "The submitted data is not valid." : problems, null),
+                HttpStatus.BAD_REQUEST
+        );
+    }
+
+    /**
+     * Handles a required URL parameter that was left out (for example /order/search without a date).
+     * Maps to HTTP 400.
+     *
+     * @param ex The intercepted MissingServletRequestParameterException.
+     * @return ResponseEntity with HTTP 400.
+     */
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<StandardResponse> handleMissingParameter(MissingServletRequestParameterException ex) {
+        return new ResponseEntity<>(
+                new StandardResponse(400, "Missing required parameter '" + ex.getParameterName() + "'.", null),
                 HttpStatus.BAD_REQUEST
         );
     }
