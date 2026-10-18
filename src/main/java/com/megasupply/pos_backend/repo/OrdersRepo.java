@@ -37,4 +37,8 @@ public interface OrdersRepo extends JpaRepository<Orders, Long> {
      */
     @Query("select o from Orders o where o.orderDate >= :start and o.orderDate < :end order by o.orderDate desc")
     List<Orders> findInDateRange(@Param("start") Date start, @Param("end") Date end, Pageable pageable);
+
+    /** The total profit of every order ever made, summed by the database (0 when there are no orders). */
+    @Query("select coalesce(sum(o.totalProfit), 0.0) from Orders o")
+    Double sumAllProfit();
 }
