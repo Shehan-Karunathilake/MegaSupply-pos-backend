@@ -13,6 +13,7 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import java.util.stream.Collectors;
 import org.springframework.web.bind.MissingServletRequestParameterException;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * Global exception handler that intercepts all exceptions thrown across the application.
@@ -22,6 +23,7 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
  * @author K.A.S.S. Karunathillake (Reg: 123598878)
  */
 @RestControllerAdvice
+@Slf4j
 public class GlobalExceptionHandler {
 
     /**
@@ -142,6 +144,9 @@ public class GlobalExceptionHandler {
      */
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<StandardResponse> handleUnreadableBody(HttpMessageNotReadableException ex) {
+        // Write the REAL reason to the log; the client only gets a short, safe message
+        log.warn("Unreadable request body: {}", ex.getMostSpecificCause().getMessage());
+
         return new ResponseEntity<>(
                 new StandardResponse(400, "The request body is missing or is not valid JSON.", null),
                 HttpStatus.BAD_REQUEST
