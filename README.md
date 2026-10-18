@@ -67,6 +67,7 @@ repairs, returns, offline-order recovery and reports.
 | Inventory | `/mobile-phone/...`, `/accessory/...` (including `POST /accessory/import`), `/categories/...` |
 | Stock | `POST /stock/mobile-phone/{id}/receive`, `POST /stock/accessory/{id}/receive` |
 | Orders | `POST /order/place-order`, `GET /order/get-all`, `GET /order/search?from=&to=`, `GET /order/export/pdf` (admin) |
+| Dashboard | `GET /dashboard/summary` (today, last 30 days, all-time profit; profit for admins only) |
 | Returns (admin) | `POST /returns/process`, `GET /returns/history` |
 | Repairs | `/repair-job/...`; public tracking: `GET /public/track-repair/{trackingCode}` |
 | Refused offline orders | `POST /rejected-orders`, `GET /rejected-orders`, `POST /rejected-orders/{id}/resolve`, `POST /rejected-orders/{id}/dismiss` (admin) |
