@@ -9,6 +9,9 @@ import java.util.List;
 @Repository
 public interface ReturnTransactionRepo extends JpaRepository<ReturnTransaction, Long> {
 
+    /** Read all earlier payouts on the locked order when apportioning discounts. */
+    List<ReturnTransaction> findByOrderId(Long orderId);
+
     /** All earlier returns of one item on one order (used to stop over-returning). */
     List<ReturnTransaction> findByOrderIdAndItemIdAndItemType(Long orderId, Long itemId, String itemType);
 
