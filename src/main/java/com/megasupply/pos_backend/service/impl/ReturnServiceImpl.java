@@ -17,6 +17,7 @@ import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Locale;
 import lombok.extern.slf4j.Slf4j;
 import com.megasupply.pos_backend.util.SecurityUtils;
 import com.megasupply.pos_backend.dto.ReturnHistoryDTO;
@@ -62,13 +63,13 @@ public class ReturnServiceImpl {
     public String processReturn(ReturnRequestDTO requestDTO) {
 
         // 0. Validate the incoming request (never trust the client)
-        if (requestDTO.getOrderId() == null || requestDTO.getItemId() == null || requestDTO.getItemType() == null) {
+        if (requestDTO == null || requestDTO.getOrderId() == null || requestDTO.getItemId() == null || requestDTO.getItemType() == null) {
             throw new BadRequestException("Order ID, Item ID and Item Type are required.");
         }
         if (requestDTO.getReturnedQuantity() <= 0) {
             throw new BadRequestException("Returned quantity must be at least 1.");
         }
-        String itemType = requestDTO.getItemType().trim().toUpperCase();
+        String itemType = requestDTO.getItemType().trim().toUpperCase(Locale.ROOT);
         if (!itemType.equals("MOBILE_PHONE") && !itemType.equals("ACCESSORY")) {
             throw new BadRequestException("Invalid item type provided for return.");
         }
@@ -83,74 +84,33 @@ public class ReturnServiceImpl {
         Orders existingOrder = ordersRepo.findByIdForUpdate(requestDTO.getOrderId())
                 .orElseThrow(() -> new NotFoundException("Original order not found in the database!"));
 
-        // 2. Find what the customer really bought on this order (quantity and price paid per unit)
-        int purchasedQty = 0;
-        double unitPrice = 0.0;
-        double grossTotal = 0.0;
-        for (OrderDetails line : existingOrder.getOrderDetails()) {
-            grossTotal += line.getUnitPrice() * line.getOrderQty();
+        // Lock the inventory row before lazy order details can load a stale stock value.
+        boolean isPhone = itemType.equals("MOBILE_PHONE");
+        MobilePhone phone = isPhone ? mobilePhoneRepo.findByIdForUpdate(itemId)
+                .orElseThrow(() -> new NotFoundException("Mobile phone not found in inventory!")) : null;
+        Accessory accessory = isPhone ? null : accessoryRepo.findByIdForUpdate(itemId)
+                .orElseThrow(() -> new NotFoundException("Accessory not found in inventory!"));
 
-            boolean sameItem = itemType.equals("MOBILE_PHONE")
-                    ? line.getMobilePhone() != null && itemId.equals(line.getMobilePhone().getPhoneId())
-                    : line.getAccessory() != null && itemId.equals(line.getAccessory().getAccessoryId());
+        RefundCalculator.Result amounts = RefundCalculator.calculate(existingOrder,
+                returnRepo.findByOrderId(existingOrder.getOrderId()), itemType, itemId, quantity);
+        double refundAmount = amounts.refund().doubleValue();
 
-            if (sameItem) {
-                purchasedQty += line.getOrderQty();
-                unitPrice = line.getUnitPrice();
-            }
+        int stock = isPhone ? phone.getStockQuantity() : accessory.getStockQuantity();
+        if (stock > Integer.MAX_VALUE - quantity) {
+            throw new BadRequestException("Returned quantity exceeds the inventory limit.");
         }
-        if (purchasedQty == 0) {
-            throw new BadRequestException("This item was not part of order #" + existingOrder.getOrderId() + ".");
-        }
-
-        // 3. Stop over-returning: earlier returns + this one must not exceed the quantity bought
-        int alreadyReturned = 0;
-        List<ReturnTransaction> earlierReturns =
-                returnRepo.findByOrderIdAndItemIdAndItemType(existingOrder.getOrderId(), itemId, itemType);
-        for (ReturnTransaction earlier : earlierReturns) {
-            alreadyReturned += earlier.getReturnedQuantity();
-        }
-        int returnable = purchasedQty - alreadyReturned;
-        if (returnable <= 0) {
-            throw new BadRequestException("This item has already been fully returned for this order.");
-        }
-        if (quantity > returnable) {
-            throw new BadRequestException("Only " + returnable + " unit(s) of this item can still be returned for this order.");
-        }
-
-        // 4. The SERVER calculates the refund: price paid x quantity, minus this item's share of the order discount
-        double discountRate = grossTotal > 0 ? existingOrder.getDiscountAmount() / grossTotal : 0.0;
-        double refundAmount = round2(Math.max(0.0, unitPrice * quantity * (1.0 - discountRate)));
-
-        double itemBuyingPrice;
-
-        // 5. Replenish inventory and fetch the item's buying price
-        if (itemType.equals("MOBILE_PHONE")) {
-            MobilePhone phone = mobilePhoneRepo.findById(itemId)
-                    .orElseThrow(() -> new NotFoundException("Mobile Phone not found in inventory!"));
-            itemBuyingPrice = phone.getBuyingPrice();
-
-            phone.setStockQuantity(phone.getStockQuantity() + quantity);
+        if (isPhone) {
+            phone.setStockQuantity(stock + quantity);
             mobilePhoneRepo.save(phone);
         } else {
-            Accessory accessory = accessoryRepo.findById(itemId)
-                    .orElseThrow(() -> new NotFoundException("Accessory not found in inventory!"));
-            itemBuyingPrice = accessory.getBuyingPrice();
-
-            accessory.setStockQuantity(accessory.getStockQuantity() + quantity);
+            accessory.setStockQuantity(stock + quantity);
             accessoryRepo.save(accessory);
         }
 
-        // 6. Lost Profit = Refunded Amount - (Cost Price * Returned Quantity)
-        double returnedItemTotalCost = itemBuyingPrice * quantity;
-        double lostProfit = refundAmount - returnedItemTotalCost;
-
-        // 7. Adjust the total revenue and total net profit of the original order
-        existingOrder.setTotalAmount(Math.max(0.0, existingOrder.getTotalAmount() - refundAmount));
-        existingOrder.setTotalProfit(existingOrder.getTotalProfit() - lostProfit);
+        existingOrder.setTotalAmount(amounts.remainingAmount().doubleValue());
+        existingOrder.setTotalProfit(amounts.remainingProfit().doubleValue());
         ordersRepo.save(existingOrder);
 
-        // 8. Log the official return transaction for strict auditing and compliance
         ReturnTransaction returnTx = new ReturnTransaction();
         returnTx.setOrderId(existingOrder.getOrderId());
         returnTx.setItemId(itemId);
@@ -164,13 +124,8 @@ public class ReturnServiceImpl {
         log.info("Return processed by '{}': order #{}, {} x {} #{}, refund Rs. {}",
                 SecurityUtils.currentUsername(), existingOrder.getOrderId(), quantity, itemType, itemId, refundAmount);
 
-        return "Return processed successfully. Refund amount: Rs. " + String.format("%.2f", refundAmount)
+        return "Return processed successfully. Refund amount: Rs. " + amounts.refund().toPlainString()
                 + ". Inventory replenished and financial ledgers updated.";
-    }
-
-    /** Rounds a money value to 2 decimal places. */
-    private double round2(double value) {
-        return Math.round(value * 100.0) / 100.0;
     }
 
     /**
