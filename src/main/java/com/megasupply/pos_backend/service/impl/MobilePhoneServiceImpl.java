@@ -50,6 +50,7 @@ public class MobilePhoneServiceImpl implements MobilePhoneService {
     @Override
     @CacheEvict(value = "mobilePhonesCache", allEntries = true)
     public String saveMobilePhone(MobilePhoneDTO mobilePhoneDTO) {
+        InventoryPriceValidator.validate(mobilePhoneDTO.getBuyingPrice(), mobilePhoneDTO.getSellingPrice());
 
         // 1. Fetch the managed Category entity from the database to ensure it exists
         Category category = categoryRepo.findById(mobilePhoneDTO.getCategory().getCategoryId())
@@ -99,6 +100,7 @@ public class MobilePhoneServiceImpl implements MobilePhoneService {
     @Override
     @CacheEvict(value = "mobilePhonesCache", allEntries = true)
     public String updateMobilePhone(Long phoneId, MobilePhoneDTO mobilePhoneDTO) {
+        InventoryPriceValidator.validate(mobilePhoneDTO.getBuyingPrice(), mobilePhoneDTO.getSellingPrice());
 
         MobilePhone existingPhone = mobilePhoneRepo.findById(phoneId)
                 .orElseThrow(() -> new NotFoundException("Mobile Phone not found with ID: " + phoneId));
