@@ -58,6 +58,7 @@ public class AccessoryServiceImpl implements AccessoryService {
     @Override
     @CacheEvict(value = "accessoriesCache", allEntries = true)
     public String saveAccessory(AccessoryDTO accessoryDTO) {
+        InventoryPriceValidator.validate(accessoryDTO.getBuyingPrice(), accessoryDTO.getSellingPrice());
 
         // 1. Resolve the Category from the database to ensure it exists
         Category category = categoryRepo.findById(accessoryDTO.getCategory().getCategoryId())
@@ -111,6 +112,7 @@ public class AccessoryServiceImpl implements AccessoryService {
     @Override
     @CacheEvict(value = "accessoriesCache", allEntries = true)
     public String updateAccessory(Long accessoryId, AccessoryDTO accessoryDTO) {
+        InventoryPriceValidator.validate(accessoryDTO.getBuyingPrice(), accessoryDTO.getSellingPrice());
 
         // 1. Fetch the existing accessory
         Accessory existingAcc = accessoryRepo.findById(accessoryId)
@@ -191,10 +193,10 @@ public class AccessoryServiceImpl implements AccessoryService {
                 }
 
                 // Split the comma-separated values
-                String[] data = line.split(",");
+                String[] data = line.split(",", -1);
 
                 // Every row needs 6 values: [Brand, ItemName, CategoryID, SellingPrice, Stock, BuyingPrice]
-                if (data.length < 6) {
+                if (data.length != 6) {
                     throw new BadRequestException("Line " + lineNumber
                             + ": expected 6 columns (Brand, ItemName, CategoryID, SellingPrice, Stock, BuyingPrice) but found "
                             + data.length + ".");
@@ -219,14 +221,15 @@ public class AccessoryServiceImpl implements AccessoryService {
                 if (dto.getBrand().isEmpty() || dto.getItemName().isEmpty()) {
                     throw new BadRequestException("Line " + lineNumber + ": Brand and ItemName cannot be empty.");
                 }
-                if (dto.getSellingPrice() < 0 || dto.getBuyingPrice() < 0 || dto.getStockQuantity() < 0) {
-                    throw new BadRequestException("Line " + lineNumber + ": prices and stock cannot be negative.");
+                if (dto.getStockQuantity() < 0) {
+                    throw new BadRequestException("Line " + lineNumber + ": stock cannot be negative.");
                 }
 
                 // Note: the barcode is deliberately left empty, so saveAccessory() generates a unique 'SYS-' barcode.
                 try {
+                    // Use the same price checks as the manual add form.
                     saveAccessory(dto);
-                } catch (RuntimeException e) {
+                } catch (BadRequestException e) {
                     throw new BadRequestException("Line " + lineNumber + ": " + e.getMessage());
                 }
                 successfulImports++;
