@@ -65,6 +65,13 @@ public class Orders { // 'Order' is a reserved keyword in SQL, hence 'Orders'
     @Column(name = "client_order_id", unique = true, length = 64)
     private String clientOrderId;
 
+    // Null on sales made before points were recorded separately from discounts.
+    @Column(name = "points_earned")
+    private Integer pointsEarned;
+
+    @Column(name = "points_redeemed")
+    private Integer pointsRedeemed;
+
     // Many orders can belong to a single customer
     @ManyToOne
     @JoinColumn(name = "customer_id", nullable = false)
