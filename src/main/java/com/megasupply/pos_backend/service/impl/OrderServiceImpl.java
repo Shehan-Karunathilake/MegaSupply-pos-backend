@@ -210,7 +210,7 @@ public class OrderServiceImpl implements OrderService {
 
         // 5b. 💡 LOYALTY POINT REDEMPTION (verified on the server)
         // The browser says how many points it wants to use; the server checks the real balance,
-        // makes sure the discount actually covers them, and deducts them from the customer.
+        // makes sure the discount covers them, then settles both changes together below.
         int pointsToRedeem = ordersDTO.getLoyaltyPointsRedeemed();
         if (pointsToRedeem < 0) {
             throw new BadRequestException("Redeemed loyalty points cannot be negative.");
@@ -226,7 +226,6 @@ public class OrderServiceImpl implements OrderService {
             if (discount + 0.0001 < pointsValue) {
                 throw new BadRequestException("The discount (Rs. " + discount + ") must cover the redeemed points value (Rs. " + pointsValue + ").");
             }
-            customer.setLoyaltyPoints(customer.getLoyaltyPoints() - pointsToRedeem);
         }
 
 
@@ -253,15 +252,9 @@ public class OrderServiceImpl implements OrderService {
         savedOrder.setTotalAmount(finalNetTotal);
         savedOrder.setTotalProfit(finalNetProfit);
 
+        // 8. Keep the original award and redemption even as later refunds reduce the net.
+        LoyaltyCalculator.recordSale(savedOrder, customer, pointsToRedeem);
         ordersRepo.save(savedOrder);
-
-        // 8. 💡 CUSTOMER LOYALTY PROGRAM LOGIC
-        // Dynamically calculate reward points based on the final transaction value.
-        // Award ratio: 1 point for every 100 Rs spent.
-        int earnedPoints = (int) (finalNetTotal / 100);
-
-        // Update the customer's total loyalty point balance and persist to the database.
-        customer.setLoyaltyPoints(customer.getLoyaltyPoints() + earnedPoints);
         customerRepo.save(customer);
 
         // Audit trail: who sold what to whom
