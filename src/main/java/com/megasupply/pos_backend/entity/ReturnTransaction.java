@@ -60,6 +60,17 @@ public class ReturnTransaction {
     @Column(name = "return_reason", length = 255)
     private String returnReason;
 
+    // Scoped to the order. The service serializes writes under its order lock.
+    @Column(name = "client_return_id", length = 64)
+    private String clientReturnId;
+
+    // Actual deltas, including zero. Null means the sale needs manual loyalty review.
+    @Column(name = "points_reversed")
+    private Integer pointsReversed;
+
+    @Column(name = "points_restored")
+    private Integer pointsRestored;
+
     // ==========================================
     // AUDITING FIELDS (Automatically managed)
     // ==========================================
