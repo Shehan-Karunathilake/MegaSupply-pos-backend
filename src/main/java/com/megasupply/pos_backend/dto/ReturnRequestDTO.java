@@ -13,4 +13,6 @@ public class ReturnRequestDTO {
     private String itemType;
     private int returnedQuantity;
     private String returnReason;
+    /** Stable across retries of one return. Optional for older POS clients. */
+    private String clientReturnId;
 }
