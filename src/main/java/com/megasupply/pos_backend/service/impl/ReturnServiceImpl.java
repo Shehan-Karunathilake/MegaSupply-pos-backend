@@ -12,7 +12,11 @@ import com.megasupply.pos_backend.repo.AccessoryRepo;
 import com.megasupply.pos_backend.repo.MobilePhoneRepo;
 import com.megasupply.pos_backend.repo.OrdersRepo;
 import com.megasupply.pos_backend.repo.ReturnTransactionRepo;
-import jakarta.transaction.Transactional;
+import com.megasupply.pos_backend.entity.Customer;
+import com.megasupply.pos_backend.repo.CustomerRepo;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
+import java.util.Objects;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 
@@ -37,6 +41,7 @@ public class ReturnServiceImpl {
     private final OrdersRepo ordersRepo;
     private final MobilePhoneRepo mobilePhoneRepo;
     private final AccessoryRepo accessoryRepo;
+    private final CustomerRepo customerRepo;
 
     /**
      * Constructor-based dependency injection for required repositories.
@@ -44,11 +49,13 @@ public class ReturnServiceImpl {
     public ReturnServiceImpl(ReturnTransactionRepo returnRepo,
                              OrdersRepo ordersRepo,
                              MobilePhoneRepo mobilePhoneRepo,
-                             AccessoryRepo accessoryRepo) {
+                             AccessoryRepo accessoryRepo,
+                             CustomerRepo customerRepo) {
         this.returnRepo = returnRepo;
         this.ordersRepo = ordersRepo;
         this.mobilePhoneRepo = mobilePhoneRepo;
         this.accessoryRepo = accessoryRepo;
+        this.customerRepo = customerRepo;
     }
 
     /**
@@ -59,7 +66,7 @@ public class ReturnServiceImpl {
      * @return A success confirmation message upon successful completion.
      */
     @CacheEvict(value = {"mobilePhonesCache", "accessoriesCache"}, allEntries = true) // stock changes -> clear cached lists
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public String processReturn(ReturnRequestDTO requestDTO) {
 
         // 0. Validate the incoming request (never trust the client)
@@ -80,9 +87,37 @@ public class ReturnServiceImpl {
         Long itemId = requestDTO.getItemId();
         int quantity = requestDTO.getReturnedQuantity();
 
-        // 1. Fetch the original order and LOCK it so two refunds cannot run at the same time
-        Orders existingOrder = ordersRepo.findByIdForUpdate(requestDTO.getOrderId())
+        String key = requestDTO.getClientReturnId();
+        if (key != null && !key.matches("[A-Za-z0-9_-]{1,64}")) {
+            throw new BadRequestException("Invalid return reference.");
+        }
+
+        // Match checkout's customer-first lock order. READ_COMMITTED ensures the ID
+        // lookup cannot leave us with a pre-lock snapshot of return history.
+        Long orderId = requestDTO.getOrderId();
+        Long owner = ordersRepo.findCustomerIdForReturn(orderId)
                 .orElseThrow(() -> new NotFoundException("Original order not found in the database!"));
+        Customer customer = customerRepo.findByIdForUpdate(owner)
+                .orElseThrow(() -> new NotFoundException("Order customer not found."));
+        Orders existingOrder = ordersRepo.findByIdForUpdate(orderId)
+                .orElseThrow(() -> new NotFoundException("Original order not found in the database!"));
+        if (!owner.equals(existingOrder.getCustomer().getCustomerId())) {
+            throw new BadRequestException("Order customer changed. Please reload the order.");
+        }
+
+        List<ReturnTransaction> history = returnRepo.findByOrderId(orderId);
+        if (key != null) {
+            for (ReturnTransaction prior : history) {
+                if (!key.equals(prior.getClientReturnId())) continue;
+                if (!itemId.equals(prior.getItemId()) || !itemType.equals(prior.getItemType())
+                        || quantity != prior.getReturnedQuantity()
+                        || !Objects.equals(requestDTO.getReturnReason(), prior.getReturnReason())) {
+                    throw new BadRequestException("Return reference already used with different details. Check return history.");
+                }
+                return "Already recorded. Do not pay again. Original refund Rs. "
+                        + prior.getRefundAmount() + ". " + loyaltyMessage(prior);
+            }
+        }
 
         // Lock the inventory row before lazy order details can load a stale stock value.
         boolean isPhone = itemType.equals("MOBILE_PHONE");
@@ -92,13 +127,17 @@ public class ReturnServiceImpl {
                 .orElseThrow(() -> new NotFoundException("Accessory not found in inventory!"));
 
         RefundCalculator.Result amounts = RefundCalculator.calculate(existingOrder,
-                returnRepo.findByOrderId(existingOrder.getOrderId()), itemType, itemId, quantity);
+                history, itemType, itemId, quantity);
         double refundAmount = amounts.refund().doubleValue();
 
         int stock = isPhone ? phone.getStockQuantity() : accessory.getStockQuantity();
         if (stock > Integer.MAX_VALUE - quantity) {
             throw new BadRequestException("Returned quantity exceeds the inventory limit.");
         }
+        ReturnTransaction returnTx = new ReturnTransaction();
+        returnTx.setClientReturnId(key);
+        LoyaltyCalculator.adjustReturn(existingOrder, customer, history, amounts, returnTx);
+        // The locked customer is managed by JPA. Its balance commits with the stock and return.
         if (isPhone) {
             phone.setStockQuantity(stock + quantity);
             mobilePhoneRepo.save(phone);
@@ -111,7 +150,6 @@ public class ReturnServiceImpl {
         existingOrder.setTotalProfit(amounts.remainingProfit().doubleValue());
         ordersRepo.save(existingOrder);
 
-        ReturnTransaction returnTx = new ReturnTransaction();
         returnTx.setOrderId(existingOrder.getOrderId());
         returnTx.setItemId(itemId);
         returnTx.setItemType(itemType);
@@ -124,8 +162,16 @@ public class ReturnServiceImpl {
         log.info("Return processed by '{}': order #{}, {} x {} #{}, refund Rs. {}",
                 SecurityUtils.currentUsername(), existingOrder.getOrderId(), quantity, itemType, itemId, refundAmount);
 
-        return "Return processed successfully. Refund amount: Rs. " + amounts.refund().toPlainString()
-                + ". Inventory replenished and financial ledgers updated.";
+        String message = loyaltyMessage(returnTx);
+        log.info("Order #{}: {}", orderId, message);
+        return "Refund Rs. " + amounts.refund().toPlainString() + ". " + message;
+    }
+
+    private static String loyaltyMessage(ReturnTransaction tx) {
+        if (tx.getPointsReversed() == null) {
+            return "Older sale. Points unchanged. Review loyalty manually.";
+        }
+        return "Points reversed: " + tx.getPointsReversed() + ". Restored: " + tx.getPointsRestored() + ".";
     }
 
     /**
