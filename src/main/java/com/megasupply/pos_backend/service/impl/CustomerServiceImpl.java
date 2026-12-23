@@ -99,7 +99,7 @@ public class CustomerServiceImpl implements CustomerService {
     @Override
     @Transactional
     public String updateCustomer(Long customerId, CustomerDTO customerDTO) {
-        Customer customer = customerRepo.findById(customerId)
+        Customer customer = customerRepo.findByIdForUpdate(customerId)
                 .orElseThrow(() -> new NotFoundException("Customer not found with ID: " + customerId));
 
         // A phone number identifies a customer, so two customers cannot share one
