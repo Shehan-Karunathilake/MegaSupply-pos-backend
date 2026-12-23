@@ -47,4 +47,8 @@ public class Customer {
     @Column(name = "loyalty_points", nullable = false, columnDefinition = "int default 0")
     private int loyaltyPoints;
 
+    // Unrecovered points from refunds. Null on existing accounts means zero.
+    @Column(name = "loyalty_debt")
+    private Long loyaltyDebt;
+
 }
