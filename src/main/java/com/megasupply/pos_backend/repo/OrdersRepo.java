@@ -25,6 +25,10 @@ public interface OrdersRepo extends JpaRepository<Orders, Long> {
     Optional<Orders> findByIdForUpdate(@Param("id") Long id);
 
 
+    /** Read only the ID so the first managed customer instance is obtained under lock. */
+    @Query("select o.customer.customerId from Orders o where o.orderId = :id")
+    Optional<Long> findCustomerIdForReturn(@Param("id") Long id);
+
     /** Finds an order that was already saved with this browser-generated id (duplicate detection). */
     Optional<Orders> findByClientOrderId(String clientOrderId);
 
