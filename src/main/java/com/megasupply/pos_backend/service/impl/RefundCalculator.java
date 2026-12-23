@@ -16,7 +16,8 @@ import java.util.Map;
 final class RefundCalculator {
     private RefundCalculator() {}
 
-    record Result(BigDecimal refund, BigDecimal remainingAmount, BigDecimal remainingProfit) {}
+    record Result(BigDecimal refund, BigDecimal remainingAmount, BigDecimal remainingProfit,
+                  BigDecimal gross, BigDecimal priorGross, BigDecimal returnedGross) {}
     private record Product(String type, Long id) {}
 
     static Result calculate(Orders order, List<ReturnTransaction> history,
@@ -99,7 +100,8 @@ final class RefundCalculator {
             throw inconsistent();
         }
         BigDecimal remaining = balance.subtract(refund);
-        return new Result(refund, remaining, money(remaining.subtract(costAfter)));
+        return new Result(refund, remaining, money(remaining.subtract(costAfter)),
+                gross, returnedGross.subtract(requestedGross), returnedGross);
     }
 
     private static Product productOf(OrderDetails line) {
